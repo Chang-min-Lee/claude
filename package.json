@@ -5,7 +5,18 @@
   "scripts": {
     "start": "node server.js",
     "test": "node --test test/*.test.js",
-    "backup": "node scripts/backup.js"
+    "test:cf": "node test/smoke.mjs",
+    "backup": "node scripts/backup.js",
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "check": "wrangler deploy --dry-run --outdir=.build",
+    "db:create": "wrangler d1 create smart-edu",
+    "db:init": "wrangler d1 execute smart-edu --file=./schema.sql --remote",
+    "db:init:local": "wrangler d1 execute smart-edu --file=./schema.sql --local",
+    "db:query": "wrangler d1 execute smart-edu --command=\"SELECT role, COUNT(*) AS n FROM users GROUP BY role\" --remote"
+  },
+  "devDependencies": {
+    "wrangler": "^4.170.0"
   },
   "engines": {
     "node": ">=18"

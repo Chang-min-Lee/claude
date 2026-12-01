@@ -1,0 +1,29 @@
+{
+  // SMART Edu — Cloudflare Workers + D1
+  // 배포 전: 1) npx wrangler login  2) npx wrangler d1 create smart-edu
+  //          3) 아래 database_id 를 실제 값으로 교체
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "smart-edu",
+  "main": "src/worker.js",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "./public",
+    "binding": "ASSETS",
+    "run_worker_first": true,
+    "html_handling": "auto-trailing-slash",
+    "not_found_handling": "none"
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "smart-edu",
+      "database_id": "00000000-0000-0000-0000-000000000000"
+    }
+  ],
+  "vars": {
+    "BETA": "1"
+  },
+  "observability": {
+    "enabled": true
+  }
+}

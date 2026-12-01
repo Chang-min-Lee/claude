@@ -1,0 +1,233 @@
+// SMART Edu (Workers+D1) 스모크 테스트.
+//   로컬:  npm run db:init:local && npm run dev   (다른 터미널에서) npm test
+//   배포본: BASE_URL=https://smart-edu.<계정>.workers.dev ADMIN_EMAIL=... ADMIN_PASSWORD=... npm test
+// 관리자 계정은 서버의 ADMIN_EMAIL/ADMIN_PASSWORD 환경변수(.dev.vars 또는 wrangler secret)로 만들어진다.
+const BASE = (process.env.BASE_URL || 'http://127.0.0.1:8787').replace(/\/+$/, '');
+const ADMIN_EMAIL = (process.env.ADMIN_EMAIL || 'admin@example.com').toLowerCase();
+const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || 'adminpassword1';
+
+let pass = 0;
+const failures = [];
+function ok(cond, name, extra) {
+  if (cond) { pass++; return true; }
+  failures.push(`${name}${extra ? ` — ${typeof extra === 'string' ? extra : JSON.stringify(extra)}` : ''}`);
+  return false;
+}
+const eq = (actual, expected, name) => ok(actual === expected, name, `expected ${JSON.stringify(expected)}, got ${JSON.stringify(actual)}`);
+
+async function req(method, path, { body, token, lang, ip, headers } = {}) {
+  const h = {
+    ...(body !== undefined ? { 'content-type': 'application/json' } : {}),
+    ...(lang ? { 'x-lang': lang } : {}),
+    ...(token ? { authorization: 'Bearer ' + token } : {}),
+    ...(ip ? { 'x-forwarded-for': ip } : {}),
+    ...headers,
+  };
+  const r = await fetch(BASE + path, { method, headers: h, body: body !== undefined ? JSON.stringify(body) : undefined });
+  const text = await r.text();
+  let json = null;
+  try { json = JSON.parse(text); } catch { /* HTML 등 */ }
+  return { status: r.status, json, text, headers: r.headers };
+}
+const get = (p, o) => req('GET', p, o);
+const post = (p, body, o = {}) => req('POST', p, { ...o, body });
+const put = (p, body, o = {}) => req('PUT', p, { ...o, body });
+const del = (p, o) => req('DELETE', p, o);
+
+const stamp = Date.now().toString(36);
+const today = new Date().toISOString().slice(0, 10); // 서버(Workers)는 UTC 기준 날짜를 쓴다
+let ipN = 0;
+const nextIp = () => `10.10.0.${++ipN}`;
+
+const run = async () => {
+  // 1. 정적 파일·헬스체크
+  const health = await get('/healthz');
+  eq(health.status, 200, 'healthz 200');
+  eq(health.json?.storage, 'd1', 'healthz storage=d1');
+  const home = await get('/');
+  eq(home.status, 200, 'index 200');
+  ok(/스마트에듀/.test(home.text), 'index HTML served');
+  ok((home.headers.get('content-security-policy') || '').includes("default-src 'self'"), 'CSP header on HTML');
+  const css = await get('/style.css');
+  eq(css.status, 200, 'style.css 200');
+  ok((css.headers.get('content-type') || '').includes('text/css'), 'style.css content-type');
+  const manifest = await get('/manifest.webmanifest');
+  ok((manifest.headers.get('content-type') || '').includes('manifest'), 'manifest content-type');
+  eq((await get('/nope.js')).status, 404, 'missing asset 404');
+  eq((await get('/api/nope')).status, 404, 'unknown api 404');
+
+  // 2. 가입·로그인·동기화
+  const a = `kid-${stamp}@test.co`;
+  eq((await post('/api/signup', { email: 'bad', password: 'password1', name: 'A' }, { ip: nextIp() })).status, 400, 'signup bad email 400');
+  eq((await post('/api/signup', { email: a, password: 'short', name: 'A' }, { ip: nextIp() })).status, 400, 'signup short pw 400');
+  const su = await post('/api/signup', { email: a, password: 'password1', name: '민지' }, { ip: nextIp() });
+  eq(su.status, 200, 'signup 200');
+  ok(su.json?.token && su.json?.user?.shareCode, 'signup returns token+shareCode');
+  eq(su.json?.user?.role, 'learner', 'signup role learner');
+  eq((await post('/api/signup', { email: a.toUpperCase(), password: 'password1', name: 'x' }, { ip: nextIp() })).status, 409, 'duplicate email 409');
+  eq((await post('/api/login', { email: a, password: 'wrongpass1' }, { ip: nextIp() })).status, 401, 'wrong password 401');
+  const li = await post('/api/login', { email: a, password: 'password1' }, { ip: nextIp() });
+  eq(li.status, 200, 'login 200');
+  let token = li.json.token;
+  eq((await get('/api/me', { token })).json?.user?.name, '민지', 'me name');
+
+  await put('/api/data', { data: { profile: { name: '민지', group: 'elementary' }, tasks: [{ text: '수학 1단원', done: false }], evil: 1 } }, { token });
+  const me = await get('/api/me', { token });
+  eq(me.json?.data?.profile?.group, 'elementary', 'data saved');
+  eq(me.json?.data?.evil, undefined, 'unknown key dropped');
+  eq((await get('/api/dashboard', { token })).status, 403, 'learner dashboard 403');
+  eq((await get('/api/staff', { token })).status, 403, 'learner staff 403');
+  ok((await get('/api/export', { token })).json?.account?.email === a, 'export account');
+
+  // 3. 관리자(환경변수 부트스트랩)
+  const adminLogin = await post('/api/login', { email: ADMIN_EMAIL, password: ADMIN_PASSWORD }, { ip: nextIp() });
+  if (!ok(adminLogin.status === 200, 'admin login (ADMIN_EMAIL/ADMIN_PASSWORD 확인)', adminLogin.json)) {
+    console.error('\n관리자 로그인이 실패했습니다. .dev.vars(또는 배포 환경변수)의 ADMIN_EMAIL/ADMIN_PASSWORD 와 같은 값으로 실행하세요.');
+    return finish();
+  }
+  const admin = adminLogin.json.token;
+
+  // 4. 강사·학생 등록
+  const tEmail = `teacher-${stamp}@test.co`;
+  const tc = await post('/api/staff', { email: tEmail, password: 'teacherpw1', name: '김강사', role: 'teacher' }, { token: admin });
+  eq(tc.status, 200, 'admin creates teacher');
+  const tl = await post('/api/login', { email: tEmail, password: 'teacherpw1' }, { ip: nextIp() });
+  eq(tl.status, 200, 'teacher login');
+  const teacher = tl.json.token;
+
+  const st = await post('/api/students', { name: '박학생', group: 'middle', goalLabel: '중간고사', goalDate: '2027-06-30' }, { token: teacher });
+  eq(st.status, 200, 'teacher creates student');
+  const sid = st.json.id, shareCode = st.json.shareCode;
+  ok(sid && shareCode, 'student id/shareCode');
+
+  const dash = await get('/api/dashboard?today=' + today, { token: teacher });
+  eq(dash.status, 200, 'teacher dashboard 200');
+  eq(dash.json?.learners?.length, 1, 'dashboard lists 1 learner');
+  eq(dash.json?.learners?.[0]?.name, '박학생', 'dashboard learner name');
+
+  // 5. 출결·입퇴실
+  eq((await post('/api/attendance', { date: today, marks: { [sid]: 'p' } }, { token: teacher })).json?.saved, 1, 'attendance saved');
+  const vin = await post('/api/visits', { date: today, time: '09:00', marks: { [sid]: 'in' } }, { token: teacher });
+  eq(vin.json?.saved, 1, 'visit in saved');
+  const vout = await post('/api/visits', { date: today, time: '10:30', marks: { [sid]: 'out' } }, { token: teacher });
+  eq(vout.json?.saved, 1, 'visit out saved');
+  const after = await get('/api/dashboard?today=' + today, { token: teacher });
+  const L = after.json.learners[0];
+  eq(L.todayMin, 90, 'visit minutes added to log');
+  eq(L.attRate, 100, 'attendance rate');
+
+  // 6. 학생 상세·메시지·상담일지
+  const sd = await get('/api/students/' + sid, { token: teacher });
+  eq(sd.status, 200, 'teacher reads student');
+  ok(sd.json?.canWrite === true, 'teacher canWrite');
+  const msg = await post(`/api/students/${sid}/messages`, { text: '이번 주 화이팅!' }, { token: teacher });
+  eq(msg.json?.messages?.length, 1, 'staff message stored');
+  eq(msg.json?.messages?.[0]?.from, 'staff', 'message from staff');
+  const cs = await post(`/api/students/${sid}/counsel`, { text: '상담 내용', topic: '학습', actions: ['주 3회 복습'] }, { token: teacher });
+  eq(cs.json?.counsel?.length, 1, 'counsel added');
+  const cid = cs.json.counsel[0].id;
+  eq((await del(`/api/students/${sid}/counsel/${cid}`, { token: teacher })).json?.counsel?.length, 0, 'counsel deleted');
+
+  // 7. 학부모 공유 링크(개인정보 차단 확인)
+  const pl = await post(`/api/students/${sid}/parent-link`, {}, { token: teacher });
+  ok(pl.json?.token?.length >= 40, 'parent link issued');
+  const pr = await get('/api/parent?t=' + pl.json.token);
+  eq(pr.status, 200, 'parent report 200');
+  eq(pr.json?.name, '박학생', 'parent report name');
+  ok(!('messages' in (pr.json?.data || {})), 'parent: no messages');
+  ok(!('counsel' in (pr.json?.data || {})), 'parent: no counsel');
+  eq((await get('/api/parent?t=' + 'x'.repeat(40))).status, 404, 'parent bad token 404');
+
+  // 8. 강의 카탈로그·설정·베타 의견
+  const cc = await post('/api/courses', { title: 'EBSi 수학', platform: 'EBSi', url: 'https://www.ebsi.co.kr', groups: ['middle'], tags: ['concept'] }, { token: teacher });
+  eq(cc.status, 200, 'course created');
+  const cid2 = cc.json.course.id;
+  ok((await get('/api/courses', { token })).json?.courses?.some((x) => x.id === cid2), 'course listed');
+  ok(!(await del('/api/courses/' + cid2, { token: teacher })).json?.courses?.some((x) => x.id === cid2), 'course deleted');
+
+  eq((await put('/api/settings', { orgName: '하리보캠퍼스', orgPhone: '010-0000-0000' }, { token: admin })).json?.orgName, '하리보캠퍼스', 'settings saved');
+  eq((await get('/api/settings')).json?.orgName, '하리보캠퍼스', 'settings public read');
+  eq((await get('/api/settings')).json?.beta, true, 'settings beta flag (vars BETA=1)');
+  eq((await put('/api/settings', { orgName: 'x' }, { token: teacher })).status, 403, 'settings teacher 403');
+
+  eq((await post('/api/feedback', { text: '좋아요', kind: 'praise' }, { ip: nextIp() })).status, 200, 'feedback without login');
+  const fbs = await get('/api/feedback', { token: admin });
+  ok(fbs.json?.feedback?.length >= 1, 'admin reads feedback');
+  const fid = fbs.json.feedback[0].id;
+  eq((await post(`/api/feedback/${fid}/done`, {}, { token: admin })).json?.done, true, 'feedback done toggle');
+
+  // 9. 데이터 현황·AI 기본 동작
+  const an = await get('/api/analytics', { token: admin });
+  ok(an.json?.n >= 2, 'analytics counts learners (email + managed)', an.json);
+  ok(Array.isArray((await get('/api/analytics/export', { token: admin })).json?.rows), 'analytics export rows');
+
+  const plan = await post('/api/plan', { goal: 'TOPIK 5급', weeks: 4, hours: 5, group: 'high' }, { ip: nextIp() });
+  eq(plan.status, 200, 'plan 200 (AI 키 없으면 규칙 기반)');
+  ok((plan.json?.tasks || []).length >= 4, 'plan tasks');
+  const quiz = await post('/api/quiz', { subject: '수학', count: 3 }, { ip: nextIp() });
+  ok(quiz.status === 503 || (quiz.status === 200 && quiz.json?.questions?.length), 'quiz 503 without key or 200 with key');
+
+  // 10. 비밀번호 재설정 코드 → 기존 세션 무효화
+  const rc = await post(`/api/users/${sid}/reset-code`, {}, { token: admin });
+  eq(rc.status, 400, 'reset-code for managed student without email 400');
+  const meUser = (await get('/api/me', { token })).json.user;
+  const rc2 = await post(`/api/users/${meUser.id}/reset-code`, {}, { token: admin });
+  eq(rc2.status, 200, 'admin issues reset code');
+  const rseg = rc2.json.code;
+  eq((await post('/api/reset', { email: a, code: 'WRONGCODE', password: 'newpass123' }, { ip: nextIp() })).status, 400, 'reset wrong code 400');
+  const rs = await post('/api/reset', { email: a, code: rseg, password: 'newpass123' }, { ip: nextIp() });
+  eq(rs.status, 200, 'reset with code 200');
+  eq((await get('/api/me', { token })).status, 401, 'old token invalid after reset');
+  eq((await post('/api/login', { email: a, password: 'password1' }, { ip: nextIp() })).status, 401, 'old password rejected');
+  const newToken = rs.json.token;
+
+  // 11. 비밀번호 변경
+  eq((await post('/api/password', { current: 'wrong', next: 'another123' }, { token: newToken })).status, 401, 'password wrong current 401');
+  const ch = await post('/api/password', { current: 'newpass123', next: 'another123' }, { token: newToken });
+  eq(ch.status, 200, 'password changed');
+  const chToken = ch.json.token;
+  eq((await get('/api/me', { token: newToken })).status, 401, 'previous token dropped after password change');
+
+  // 12. 관리자 백업
+  const bk = await get('/api/backup', { token: admin });
+  eq(bk.status, 200, 'backup 200');
+  ok((bk.headers.get('content-disposition') || '').includes('attachment'), 'backup attachment header');
+  ok((() => { try { return JSON.parse(bk.text).users.length >= 3; } catch { return false; } })(), 'backup JSON has users');
+  eq((await get('/api/backup', { token: chToken })).status, 403, 'backup learner 403');
+
+  // 13. 계정 찾기·강사 관리
+  const acc = await get('/api/accounts?q=' + encodeURIComponent('teacher-'), { token: admin });
+  ok(acc.json?.accounts?.some((x) => x.email === tEmail), 'accounts search');
+  eq((await put('/api/staff/' + meUser.id, { role: 'admin' }, { token: admin })).status, 404, 'staff update: learner 404');
+  const selfDel = await del(`/api/staff/${(await get('/api/me', { token: admin })).json.user.id}`, { token: admin });
+  eq(selfDel.status, 400, 'admin cannot delete self');
+
+  // 14. 로그아웃·계정 삭제
+  eq((await post('/api/logout', {}, { token: chToken })).json?.ok, true, 'logout');
+  eq((await get('/api/me', { token: chToken })).status, 401, 'logged out token invalid');
+  eq((await post('/api/delete-account', { password: 'wrongpass1' }, { token: chToken })).status, 401, 'delete account wrong pw 401');
+
+  // 15. 속도 제한: 같은 IP 로 21번째 인증 요청은 429.
+  //     로컬 dev 에서는 모든 요청이 같은 IP 로 보이므로(cf-connecting-ip), 이 검사는 한 번만 돌릴 수 있다.
+  //     TEST_RATE_LIMIT=1 일 때만 실행한다(배포본에서 반복 실행하면 15분간 로그인이 막힌다).
+  if (process.env.TEST_RATE_LIMIT === '1') {
+    let last;
+    for (let i = 0; i < 22; i++) last = await post('/api/login', { email: 'no@x.co', password: 'wrongpass1' });
+    eq(last.status, 429, 'rate limit 429 after 20 auth attempts');
+    eq((await get('/healthz')).status, 200, 'healthz unaffected by auth rate limit');
+    eq((await get('/api/me', { token: teacher })).status, 200, 'session endpoints unaffected by auth rate limit');
+  } else {
+    console.log('(속도 제한 검사는 TEST_RATE_LIMIT=1 일 때 실행합니다)');
+  }
+
+  finish();
+};
+
+function finish() {
+  console.log(`\n${BASE}`);
+  console.log(`통과 ${pass} / 실패 ${failures.length}`);
+  if (failures.length) { for (const f of failures) console.log('  ✗ ' + f); process.exitCode = 1; }
+  else console.log('모든 스모크 테스트를 통과했습니다.');
+}
+
+run().catch((e) => { console.error('테스트 실행 오류:', e); process.exitCode = 1; });

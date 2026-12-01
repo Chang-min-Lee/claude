@@ -3,3 +3,8 @@ node_modules
 .beta.env
 data
 preview/preview.html
+
+node_modules
+.wrangler
+.dev.vars
+.build

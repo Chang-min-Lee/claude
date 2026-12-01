@@ -3,6 +3,9 @@
 초등학생부터 대학생·성인까지, **진로탐색 + 종합검사 + 학습관리 + 리포트 + 강사 콘솔**을 한국어/베트남어로 제공하는 웹앱.
 학습자가 스스로 쓰는 앱이면서, 강사·컨설턴트가 여러 학생을 관리하는 콘솔로도 쓸 수 있습니다.
 
+> ☁️ **Cloudflare Workers + D1 버전**은 같은 저장소의 `src/worker.js`, `wrangler.jsonc` 에 있습니다.
+> 배포·운영 방법은 [README-CLOUDFLARE.md](README-CLOUDFLARE.md) 를 보세요.
+
 ## 실행 (내 컴퓨터)
 ```bash
 cp .env.example .env               # 값 채우기 (선택). 아래처럼 환경변수로 직접 지정해도 돼요
