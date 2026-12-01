@@ -195,6 +195,65 @@ const run = async () => {
   ok((() => { try { return JSON.parse(bk.text).users.length >= 3; } catch { return false; } })(), 'backup JSON has users');
   eq((await get('/api/backup', { token: chToken })).status, 403, 'backup learner 403');
 
+  // 12.5 등록 기간·보류·담당 배정·활성화(claim)·보호자 연결
+  const dayPlus = (n) => { const d = new Date(today + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+  await put(`/api/students/${sid}/data`, { data: { consent: { research: true } } }, { token: teacher });
+  const per = await post(`/api/students/${sid}/period`, { extendDays: 30, today }, { token: teacher });
+  eq(per.json?.endDate, dayPlus(30), 'period extend 30 days');
+  eq(per.json?.status, 'active', 'period status active');
+  const sn = await post(`/api/students/${sid}/snooze`, { days: 3 }, { token: teacher });
+  eq(sn.json?.snoozeUntil, dayPlus(3), 'snooze until +3');
+  ok((await get('/api/dashboard?today=' + today, { token: teacher })).json?.learners?.[0]?.snoozed === true, 'dashboard snoozed flag');
+  await post(`/api/students/${sid}/snooze`, { days: 0 }, { token: teacher });
+
+  const staffList = await get('/api/staff', { token: admin });
+  const tid = staffList.json.staff.find((x) => x.email === tEmail)?.id;
+  eq((await put(`/api/students/${sid}/meta`, { teacherId: '' }, { token: admin })).status, 200, 'meta unassign teacher');
+  eq((await get('/api/dashboard?today=' + today, { token: teacher })).json?.learners?.length, 0, 'teacher lost student after unassign');
+  eq((await put(`/api/students/${sid}/meta`, { teacherId: tid }, { token: admin })).status, 200, 'meta assign teacher');
+  eq((await get('/api/dashboard?today=' + today, { token: teacher })).json?.learners?.length, 1, 'teacher got student back');
+
+  const share = (await get('/api/students/' + sid, { token: teacher })).json.user.shareCode;
+  const regen = await post('/api/regen-code', {}, { token: teacher });
+  ok(/^[0-9A-F]{8}$/.test(regen.json?.shareCode || ''), 'regen-code format');
+  eq(share, (await get('/api/students/' + sid, { token: teacher })).json.user.shareCode, 'shareCode unchanged by regen');
+
+  const claimEmail = `claimed-${stamp}@test.co`;
+  const claim = await post('/api/claim', { code: share, email: claimEmail, password: 'claimpass1' }, { ip: nextIp() });
+  eq(claim.status, 200, 'claim managed student');
+  const learnerToken = claim.json.token;
+  eq((await post('/api/claim', { code: share, email: 'other@test.co', password: 'claimpass1' }, { ip: nextIp() })).status, 404, 'used share code rejected');
+  const myMsg = await post(`/api/students/${sid}/messages`, { text: '선생님 감사합니다' }, { token: learnerToken });
+  eq(myMsg.json?.messages?.at(-1)?.from, 'learner', 'learner message');
+  eq((await get('/api/students/' + sid, { token: teacher })).json?.data?.messages?.length, 2, 'teacher sees both messages');
+
+  const gEmail = `guardian-${stamp}@test.co`;
+  const gs = await post('/api/signup', { email: gEmail, password: 'guardianpw1', name: '보호자', role: 'guardian' }, { ip: nextIp() });
+  eq(gs.status, 200, 'guardian signup');
+  const gToken = gs.json.token;
+  eq((await post('/api/link', { code: share }, { token: gToken })).status, 404, 'link with rotated code 404');
+  const newShare = (await get('/api/students/' + sid, { token: teacher })).json.user.shareCode;
+  eq((await post('/api/link', { code: newShare }, { token: gToken })).json?.name, '박학생', 'guardian link');
+  eq((await get('/api/guardians', { token: learnerToken })).json?.guardians?.length, 1, 'learner sees guardian');
+  const gView = await get('/api/students/' + sid, { token: gToken });
+  eq(gView.status, 200, 'guardian reads learner');
+  eq(gView.json?.canWrite, false, 'guardian read-only');
+  ok(!('messages' in (gView.json?.data || {})) && !('counsel' in (gView.json?.data || {})), 'guardian: no messages/counsel');
+  eq((await put('/api/data', { data: { profile: { name: 'x' } } }, { token: gToken })).status, 403, 'guardian cannot save learner data');
+  eq((await post('/api/unlink', { id: sid }, { token: gToken })).status, 200, 'guardian unlink');
+  eq((await get('/api/guardians', { token: learnerToken })).json?.guardians?.length, 0, 'unlink reflected');
+
+  eq((await put('/api/staff/' + tid, { name: '김강사2' }, { token: admin })).status, 200, 'staff rename');
+  eq((await get('/api/staff', { token: admin })).json.staff.find((x) => x.id === tid)?.name, '김강사2', 'staff rename reflected');
+
+  await put(`/api/students/${sid}/data`, { data: { deep: { holland: [{ date: today, cat: { R: 4, I: 3, A: 2, S: 5, E: 1, C: 3 }, overall: 3.6 }] } } }, { token: teacher });
+  const ax = await get('/api/analytics/export', { token: admin });
+  ok((ax.json?.rows || []).some((r) => r.holland?.overall === 3.6), 'analytics export includes research consent row');
+
+  const delS = await del('/api/students/' + sid, { token: teacher });
+  eq(delS.json?.unlinked, true, 'claimed student is unlinked, not deleted');
+  eq((await get('/api/dashboard?today=' + today, { token: teacher })).json?.learners?.length, 0, 'unlinked student off teacher dashboard');
+
   // 13. 계정 찾기·강사 관리
   const acc = await get('/api/accounts?q=' + encodeURIComponent('teacher-'), { token: admin });
   ok(acc.json?.accounts?.some((x) => x.email === tEmail), 'accounts search');
@@ -206,6 +265,14 @@ const run = async () => {
   eq((await post('/api/logout', {}, { token: chToken })).json?.ok, true, 'logout');
   eq((await get('/api/me', { token: chToken })).status, 401, 'logged out token invalid');
   eq((await post('/api/delete-account', { password: 'wrongpass1' }, { token: chToken })).status, 401, 'delete account wrong pw 401');
+
+  // 14.5 관리자: 강사 삭제 / 본인 계정 삭제
+  const t2 = await post('/api/staff', { email: `teacher2-${stamp}@test.co`, password: 'teacherpw2', name: '이강사', role: 'teacher' }, { token: admin });
+  eq(t2.status, 200, 'second teacher created');
+  eq((await del('/api/staff/' + t2.json.id, { token: admin })).status, 200, 'admin deletes teacher');
+  eq((await post('/api/login', { email: `teacher2-${stamp}@test.co`, password: 'teacherpw2' }, { ip: nextIp() })).status, 401, 'deleted teacher cannot log in');
+  eq((await post('/api/delete-account', { password: 'claimpass1' }, { token: learnerToken })).json?.ok, true, 'learner deletes own account');
+  eq((await get('/api/me', { token: learnerToken })).status, 401, 'deleted account token invalid');
 
   // 15. 속도 제한: 같은 IP 로 21번째 인증 요청은 429.
   //     로컬 dev 에서는 모든 요청이 같은 IP 로 보이므로(cf-connecting-ip), 이 검사는 한 번만 돌릴 수 있다.

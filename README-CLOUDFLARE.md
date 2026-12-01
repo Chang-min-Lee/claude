@@ -22,7 +22,7 @@ API 경로·요청/응답 JSON·역할/권한 규칙은 기존 `server.js` 와 �
 ├─ public/               # 기존 정적 파일 24개 그대로
 ├─ schema.sql            # D1 스키마 (여러 번 실행해도 안전)
 ├─ wrangler.jsonc        # D1 바인딩 DB, Assets 바인딩 ASSETS
-└─ test/smoke.mjs        # API 스모크 테스트 86개 항목
+└─ test/smoke.mjs        # API 스모크 테스트 120개 항목
 ```
 
 ## 1. 처음 배포하기
