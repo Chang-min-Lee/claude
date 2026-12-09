@@ -274,6 +274,7 @@ function renderDash(app) {
         <p>${t('goals_line', { d: l.doneCount, o: l.openCount })}${l.goal.label ? ` · ${esc(l.goal.label)}` : ''}</p>${l.openTasks.length ? `<ul>${l.openTasks.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}
         <p>${t('riasec_line')} ${l.riasec.length ? l.riasec.map((ty) => `<span class="tag">${esc(R()[ty].name)}</span>`).join('') : `<span class="sub">${t('not_tested')}</span>`}</p>
         <p>${t('deep_title')}: ${Object.keys(l.deep || {}).length ? Object.entries(l.deep).map(([id, r]) => `<span class="tag">${esc(tx(id).name)} · ${esc(describeTest(id, r).headline)}</span>`).join('') : `<span class="sub">${t('deep_none')}</span>`}</p>
+        <p>${t('ex_title')}: ${(l.exam || []).length ? l.exam.map((r) => `<span class="tag">${esc(dSubj(r.subject).label)} · ${esc(r.reached ? dGrade(r.reached) : '-')}${r.rootGap ? ' / ' + esc(examGapText(r.rootGap)) : ''}</span>`).join('') : `<span class="sub">${t('ex_no_history')}</span>`}</p>
         <p>${t('quiz_avg')} ${avg === null ? `<span class="sub">${t('no_record')}</span>` : unit('score_pt', avg)}</p>
         <button class="primary" data-open="${esc(l.id)}">${t('btn_open_report')}</button> <button data-u="${esc(l.id)}">${t('btn_unlink')}</button></div>`;
     }).join('')}`;

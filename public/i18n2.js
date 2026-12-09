@@ -418,3 +418,33 @@ Object.assign(UI.ko, { lbl_email: "이메일", lbl_pw: "비밀번호" }); Object
 
 Object.assign(UI.ko, { side_login: '로그인', side_new: '처음이신가요?', side_trial: '가입 없이 체험', land_hint: '왼쪽 메뉴에서 나에게 맞는 입구를 골라 로그인하세요.' });
 Object.assign(UI.vi, { side_login: 'Đăng nhập', side_new: 'Lần đầu sử dụng?', side_trial: 'Dùng thử không cần đăng ký', land_hint: 'Chọn lối vào phù hợp ở menu bên trái để đăng nhập.' });
+
+// ---- 계통 진단고사 (초1~고3 국·영·수 + 선택 과학·사회) ----
+Object.assign(UI.ko, {
+  tab_exam: '계통 진단', ex_title: '계통 진단고사', ex_sub: '지금 학년에서 시작해, 틀리면 선수 개념으로 내려가며 어디까지 되어 있고 어디서 끊겼는지 찾아냅니다.',
+  ex_grade_lbl: '시작 학년', ex_basic: '기본 과목', ex_opt: '선택 과목', ex_opt_note: '과학·사회는 초3부터 단원이 시작되고, 초1~2는 통합 기초로 연결됩니다.',
+  ex_start: '진단 시작', ex_starting: '진단을 준비하는 중…', ex_need_subject: '과목을 하나 이상 골라 주세요.', ex_questions: '약 {n}문항 · 과목당 5~8분',
+  ex_q_meta: '{subject} · {grade} {unit}', ex_q_num: '{i}번째 문항', ex_tracking: '지금 확인 중', ex_progress: '{a}/{b}',
+  ex_correct: '정답이에요. 이 단원은 통과 — 다음 단계로 이어갑니다.', ex_wrong: '이 단원에서 막혔어요. 선수 개념으로 내려가 원인을 찾습니다.', ex_pass_up: '{grade} {unit} 통과 → {next} 확인', ex_descend: '{grade} {unit}에서 끊김 → 선수 개념 {next} 확인',
+  ex_next_q: '다음 문항', ex_next_subject: '다음 과목 ({subject})', ex_show_result: '결과 보기', ex_subject_done: '{subject} 진단 완료', ex_answer_needed: '보기를 하나 골라 주세요.',
+  ex_reached: '도달 수준', ex_pass: '통과', ex_gap: '끊긴 지점', ex_need: '보완 필요', ex_no_gap: '단절 없음', ex_not_reached: '기초 이전', ex_root_gap: 'Root Gap', ex_bridge: '이어 붙이기',
+  ex_strand: '영역', ex_reached_col: '도달', ex_gap_col: '단절', ex_legend_pass: '통과', ex_legend_gap: '끊긴 곳(Root Gap)', ex_legend_fail: '시도했지만 틀림', ex_legend_todo: '남은 구간',
+  ex_plan_title: '보완 처방', ex_plan_note: '끊긴 단원부터 순서대로 채우면 현재 학년 수업을 따라갈 수 있습니다.', ex_add_tasks: '학습 할 일에 추가', ex_added: '{n}개를 학습 할 일에 추가했어요.',
+  ex_again: '다시 진단', ex_history: '지난 진단 기록', ex_no_history: '아직 진단 기록이 없어요. 위에서 학년과 과목을 골라 시작해 보세요.',
+  ex_asked_n: '{n}문항 응시', ex_accuracy: '정답률 {n}%', ex_truncated: '문항 상한에 도달해 일부만 확인했어요.', ex_local_note: '로그인하지 않아 이 기기에서만 계산했어요. 로그인하면 결과가 저장되고 강사·보호자 리포트에 보입니다.',
+  ex_detail: '자세히', ex_back: '목록으로', ex_teacher_run: '학생 대신 응시', ex_summary: '요약', ex_this_run: '이번 진단 결과', ex_open_result: '결과 열기',
+});
+Object.assign(UI.vi, {
+  tab_exam: 'Chẩn đoán nền tảng', ex_title: 'Bài chẩn đoán hệ thống kiến thức', ex_sub: 'Bắt đầu từ lớp hiện tại; nếu sai sẽ lần xuống kiến thức tiên quyết để tìm xem đã nắm đến đâu và bị hổng ở đâu.',
+  ex_grade_lbl: 'Lớp bắt đầu', ex_basic: 'Môn cơ bản', ex_opt: 'Môn tự chọn', ex_opt_note: 'Khoa học · Xã hội bắt đầu từ lớp 3; lớp 1–2 được nối bằng phần tích hợp cơ bản.',
+  ex_start: 'Bắt đầu chẩn đoán', ex_starting: 'Đang chuẩn bị…', ex_need_subject: 'Hãy chọn ít nhất một môn.', ex_questions: 'Khoảng {n} câu · 5–8 phút mỗi môn',
+  ex_q_meta: '{subject} · {grade} {unit}', ex_q_num: 'Câu {i}', ex_tracking: 'Đang kiểm tra', ex_progress: '{a}/{b}',
+  ex_correct: 'Chính xác. Đã vượt qua đơn vị này — tiếp tục bước tiếp theo.', ex_wrong: 'Bị mắc ở đơn vị này. Sẽ lần xuống kiến thức tiên quyết để tìm nguyên nhân.', ex_pass_up: 'Đạt {grade} {unit} → kiểm tra {next}', ex_descend: 'Hổng ở {grade} {unit} → kiểm tra tiên quyết {next}',
+  ex_next_q: 'Câu tiếp theo', ex_next_subject: 'Môn tiếp theo ({subject})', ex_show_result: 'Xem kết quả', ex_subject_done: 'Đã xong {subject}', ex_answer_needed: 'Hãy chọn một đáp án.',
+  ex_reached: 'Mức đạt được', ex_pass: 'Đạt', ex_gap: 'Điểm bị hổng', ex_need: 'Cần bổ sung', ex_no_gap: 'Không có lỗ hổng', ex_not_reached: 'Trước phần cơ bản', ex_root_gap: 'Root Gap', ex_bridge: 'Nối tiếp',
+  ex_strand: 'Lĩnh vực', ex_reached_col: 'Đạt', ex_gap_col: 'Hổng', ex_legend_pass: 'Đã đạt', ex_legend_gap: 'Chỗ hổng (Root Gap)', ex_legend_fail: 'Đã thử nhưng sai', ex_legend_todo: 'Còn lại',
+  ex_plan_title: 'Phác đồ bổ sung', ex_plan_note: 'Học lại theo thứ tự từ chỗ hổng sẽ giúp theo kịp lớp hiện tại.', ex_add_tasks: 'Thêm vào việc học', ex_added: 'Đã thêm {n} việc vào danh sách.',
+  ex_again: 'Chẩn đoán lại', ex_history: 'Lịch sử chẩn đoán', ex_no_history: 'Chưa có kết quả chẩn đoán. Hãy chọn lớp và môn ở trên để bắt đầu.',
+  ex_asked_n: '{n} câu', ex_accuracy: 'Đúng {n}%', ex_truncated: 'Đã đạt giới hạn số câu nên chỉ kiểm tra một phần.', ex_local_note: 'Chưa đăng nhập nên kết quả chỉ tính trên máy này. Đăng nhập để lưu và chia sẻ với giáo viên/phụ huynh.',
+  ex_detail: 'Chi tiết', ex_back: 'Về danh sách', ex_teacher_run: 'Làm thay học viên', ex_summary: 'Tóm tắt', ex_this_run: 'Kết quả lần này', ex_open_result: 'Mở kết quả',
+});

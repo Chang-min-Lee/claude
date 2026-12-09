@@ -36,3 +36,14 @@ CREATE TABLE IF NOT EXISTS hits (
 );
 CREATE INDEX IF NOT EXISTS hits_k ON hits(k, at);
 CREATE INDEX IF NOT EXISTS hits_at ON hits(at);
+
+-- 계통 진단고사 세션: 진행 중인 응시 상태(state)와 최종 결과를 함께 보관한다.
+-- 채점·판정은 서버(public/diag-engine.js)가 하므로 정답이 클라이언트로 나가지 않는다.
+CREATE TABLE IF NOT EXISTS diag_sessions (
+  id         TEXT PRIMARY KEY,
+  user_id    TEXT NOT NULL,
+  body       TEXT NOT NULL,
+  updated_at INTEGER NOT NULL DEFAULT 0
+);
+CREATE INDEX IF NOT EXISTS diag_user ON diag_sessions(user_id);
+CREATE INDEX IF NOT EXISTS diag_updated ON diag_sessions(updated_at);

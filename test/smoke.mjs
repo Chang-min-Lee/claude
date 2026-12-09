@@ -274,6 +274,36 @@ const run = async () => {
   eq((await post('/api/delete-account', { password: 'claimpass1' }, { token: learnerToken })).json?.ok, true, 'learner deletes own account');
   eq((await get('/api/me', { token: learnerToken })).status, 401, 'deleted account token invalid');
 
+  // 14.8 계통 진단고사: 세션 시작 → 응시 → 결과 저장·조회 (정답은 내려가지 않는다)
+  const dg = await post('/api/signup', { email: `diag-${stamp}@test.co`, password: 'password1', name: '진단학생' }, { ip: nextIp() });
+  eq(dg.status, 200, 'diag learner signup');
+  const dTok = dg.json.token;
+  eq((await post('/api/diag/start', { subject: 'art', startGrade: 'e1' }, { token: dTok })).status, 400, 'diag bad subject 400');
+  eq((await post('/api/diag/start', { subject: 'math', startGrade: 'e9' }, { token: dTok })).status, 400, 'diag bad grade 400');
+  eq((await post('/api/diag/start', { subject: 'math', startGrade: 'm2' })).status, 401, 'diag start needs login');
+  const dStart = await post('/api/diag/start', { subject: 'math', startGrade: 'm2' }, { token: dTok });
+  eq(dStart.status, 200, 'diag start 200');
+  ok(dStart.json?.session?.id && dStart.json?.question?.choices?.length === 4, 'diag returns first question');
+  ok(!('answer' in (dStart.json?.question || {})) && !('explain' in (dStart.json?.question || {})), 'diag question hides answer');
+  let dq = dStart.json?.question, dLast = null, dGuard = 0;
+  while (dq && dGuard++ < 80) {
+    dLast = await post('/api/diag/answer', { sessionId: dStart.json.session.id, choice: 1 }, { token: dTok });
+    if (dLast.status !== 200) break;
+    if (dLast.json.done) break;
+    dq = dLast.json.question;
+  }
+  eq(dLast?.status, 200, 'diag answer 200');
+  eq(dLast?.json?.done, true, 'diag session finishes');
+  eq(dLast?.json?.result?.subject, 'math', 'diag result subject');
+  ok(typeof dLast?.json?.result?.reached === 'object' && Array.isArray(dLast?.json?.result?.breakPoints), 'diag result shape');
+  const dRes = await get('/api/diag/results', { token: dTok });
+  ok((dRes.json?.exam || []).length >= 1 && !!dRes.json.latest.math, 'diag results stored');
+  await put('/api/data', { data: { exam: [{ subject: 'math', date: today, reached: 'h3' }] } }, { token: dTok });
+  const dMe = await get('/api/me', { token: dTok });
+  ok(dMe.json?.data?.exam?.length === 1 && dMe.json.data.exam[0].reached !== 'h3', 'client cannot overwrite diag results');
+  const d2 = await post('/api/diag/start', { subject: 'sci', startGrade: 'e3' }, { token: dTok });
+  eq((await get('/api/diag/session/' + d2.json.session.id, { token: dTok })).json?.question?.nodeId, d2.json.question.nodeId, 'diag session resume');
+
   // 15. 속도 제한: 같은 IP 로 21번째 인증 요청은 429.
   //     로컬 dev 에서는 모든 요청이 같은 IP 로 보이므로(cf-connecting-ip), 이 검사는 한 번만 돌릴 수 있다.
   //     TEST_RATE_LIMIT=1 일 때만 실행한다(배포본에서 반복 실행하면 15분간 로그인이 막힌다).

@@ -53,5 +53,17 @@ export function createStore(env) {
     },
     addHit(k, at) { return DB.prepare('INSERT INTO hits(k, at) VALUES(?, ?)').bind(k, at).run(); },
     cleanupHits(before) { return DB.prepare('DELETE FROM hits WHERE at < ?').bind(before).run(); },
+    // 계통 진단고사 세션(진행 중 응시 상태 + 최종 결과). 사용자 행(JSON body)과 분리해 둔다.
+    saveDiag(rec) {
+      return DB.prepare('INSERT INTO diag_sessions(id, user_id, body, updated_at) VALUES(?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET body=excluded.body, updated_at=excluded.updated_at')
+        .bind(rec.id, rec.learnerId, JSON.stringify(rec), rec.updatedAt || Date.now()).run();
+    },
+    async getDiag(id) {
+      const r = await DB.prepare('SELECT body FROM diag_sessions WHERE id=?').bind(id).first();
+      if (!r) return null;
+      try { return JSON.parse(r.body); } catch { return null; }
+    },
+    removeDiag(id) { return DB.prepare('DELETE FROM diag_sessions WHERE id=?').bind(id).run(); },
+    purgeDiag(before) { return DB.prepare('DELETE FROM diag_sessions WHERE updated_at < ?').bind(before).run(); },
   };
 }

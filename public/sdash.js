@@ -67,6 +67,7 @@ function renderSdash(app) {
         <div class="kv"><span>${t('sd_test_avg')}</span><b>${cmp.test.me === null ? '-' : cmp.test.me.toFixed(1)} ${deltaTag(cmp.test.me, cmp.test.avg)}</b></div><p class="sub">${t('sd_peer_avg', { n: cmp.n, v: cmp.test.avg === null ? '-' : cmp.test.avg.toFixed(1) })}</p>` : `<p class="sub">${roster.loading ? t('loading') : t('sd_peer_few', { n: cmp ? cmp.n : 0 })}</p>`}</div>
       <div class="card"><h2>${t('sd_model')}${org ? ` <span class="sub">${t('ot_' + org)}</span>` : ''}</h2>${modelBox}</div></div>
     <div class="card"><h2>${t('sd_trend')}</h2>${weeklyTrendSvg()}<p class="sub">${t('sd_trend_help')}</p></div>
+    <div class="card"><h2>${t('ex_title')}</h2>${examRowsHtml()}<div class="actions"><button data-sdgo="exam">${t('ex_open_result')}</button></div></div>
     <div class="card"><h2>${t('sd_shortcuts')}</h2><div class="actions"><button data-sdgo="report">${t('tab_report')}</button><button data-sdgo="counsel">${t('tab_counsel')}</button><button data-sdgo="tests">${t('tab_tests')}</button><button data-sdgo="input">${t('tab_input')}</button><button data-sdgo="messages">${t('tab_messages')}</button></div></div>`;
   app.querySelectorAll('[data-sdgo]').forEach((b) => (b.onclick = () => { state.tab = b.dataset.sdgo; render(); scrollTo(0, 0); }));
 }

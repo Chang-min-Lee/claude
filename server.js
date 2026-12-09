@@ -13,6 +13,9 @@ const PUBLIC = path.join(__dirname, 'public');
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon', '.webmanifest': 'application/manifest+json' };
 const SESSION_MS = 30 * 24 * 3600 * 1000;
 const { sanitizeCourse, sanitizers, sanitizeData, DATA_KEYS, CLIENT_KEYS, STAFF_KEYS, ATT, ENROLL, MAX_DATA_BYTES, SHARED_DEEP, clip: clipStr, int: intIn, isDate } = require('./lib/sanitize');
+const DIAG_DATA = require('./public/diag-data');
+const DiagEngine = require('./public/diag-engine');
+const { createDiag } = require('./lib/diag-api');
 const SEC_HEADERS = {
   'Content-Security-Policy': "default-src 'self'; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
   'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer', 'Cache-Control': 'no-store',
@@ -56,6 +59,7 @@ const M = {
     lastAdmin: '마지막 남은 관리자 계정은 변경하거나 삭제할 수 없어요.', roleBad: '역할이 올바르지 않아요.', notManaged: '강사가 등록한 학생만 활성화할 수 있어요.', dataTooBig: '저장할 데이터가 너무 커요.', selfDelete: '내 계정은 여기서 삭제할 수 없어요. 계정 탭을 이용해 주세요.',
     resetBad: '재설정 코드가 올바르지 않거나 만료됐어요.', noReset: '이메일 계정이 있는 사용자만 재설정 코드를 발급할 수 있어요.',
     msgEmpty: '메시지를 입력해 주세요.', noNote: '내용을 입력해 주세요.',
+    diagSubject: '진단 과목이 올바르지 않아요.', diagGrade: '학년을 초1~고3 중에서 골라 주세요.', diagNotFound: '진단 세션을 찾을 수 없어요.', diagExpired: '진단 시간이 지났어요. 새로 시작해 주세요.',
     noKeyChat: 'AI 코치를 쓰려면 서버에 ANTHROPIC_API_KEY 환경변수를 설정해 주세요. (진로검사·학습관리는 키 없이도 사용할 수 있어요.)',
   },
   vi: {
@@ -72,11 +76,25 @@ const M = {
     lastAdmin: 'Không thể thay đổi hoặc xóa tài khoản quản trị viên cuối cùng.', roleBad: 'Vai trò không hợp lệ.', notManaged: 'Chỉ học viên do giáo viên đăng ký mới có thể kích hoạt.', dataTooBig: 'Dữ liệu cần lưu quá lớn.', selfDelete: 'Không thể xóa tài khoản của chính bạn ở đây. Hãy dùng tab Tài khoản.',
     resetBad: 'Mã đặt lại không đúng hoặc đã hết hạn.', noReset: 'Chỉ có thể cấp mã đặt lại cho người dùng đã có tài khoản email.',
     msgEmpty: 'Vui lòng nhập tin nhắn.', noNote: 'Vui lòng nhập nội dung.',
+    diagSubject: 'Môn chẩn đoán không hợp lệ.', diagGrade: 'Hãy chọn lớp từ lớp 1 đến lớp 12.', diagNotFound: 'Không tìm thấy phiên chẩn đoán.', diagExpired: 'Phiên chẩn đoán đã hết hạn. Hãy bắt đầu lại.',
     noKeyChat: 'Để dùng AI, hãy cài biến môi trường ANTHROPIC_API_KEY trên máy chủ. (Trắc nghiệm sở thích và quản lý học tập vẫn dùng được khi không có khóa.)',
   },
 };
 
 class HttpError extends Error { constructor(code, key, raw) { super(raw || key); this.code = code; this.key = key; this.raw = raw; } }
+
+// 계통 진단고사 서비스(엔진 + 세션 저장). 채점은 서버에서만 한다.
+const diag = createDiag({ data: DIAG_DATA, engine: DiagEngine, fail: (code, key) => new HttpError(code, key) });
+// 응시 대상: 학생 본인, 또는 강사·관리자가 담당하는 학생(learnerId 지정)
+function diagTarget(u, body) {
+  if (u.role === 'learner') {
+    const id = clipStr(body?.learnerId || '', 40);
+    if (!id || id === u.id) return u;
+  }
+  const id = clipStr(body?.learnerId || '', 40);
+  if (!id) throw new HttpError(403, 'forbidden');
+  return learnerOr404(u, id, true);
+}
 
 // 단순 메모리 속도 제한 (무차별 대입·AI 비용 남용 방지)
 const hits = new Map();
@@ -332,6 +350,7 @@ function summarize(u, todayStr, viewer) {
     status: !snoozed && (idle || validity || wellbeing || lowAtt) ? 'watch' : 'ok',
     inNow: (d.visits || []).some((v) => !v.out), seat: d.profile?.seat || '', passType: d.profile?.passType || '', startDate: d.profile?.startDate || '', endDate: d.profile?.endDate || d.profile?.passEnd || '', endDays: (d.profile?.endDate || d.profile?.passEnd) ? daysBetween(todayStr, d.profile?.endDate || d.profile?.passEnd) : null, todayMin: (d.log || {})[todayStr] || 0,
     orgType: d.profile?.orgType || '', className: d.profile?.className || '', enroll: d.profile?.status || 'active', nextSession: d.profile?.nextSession || '', att: attRecent, attRate,
+    exam: (d.exam || []).slice(-3), // 계통 진단고사 최근 결과(강사·보호자 요약용)
   };
 }
 
@@ -654,12 +673,54 @@ const routes = {
   'POST /api/courseguide': async (req) => { limit('ai:' + ip(req), 30, 10 * 60000); return aiMod.makeCourseGuide(await readBody(req), langOf(req)); },
   'POST /api/testdetail': async (req) => { limit('ai:' + ip(req), 30, 10 * 60000); return aiMod.makeTestDetail(await readBody(req), langOf(req)); },
   'POST /api/diagnosis': async (req) => { limit('ai:' + ip(req), 20, 10 * 60000); return aiMod.makeDiagnosis(await readBody(req), langOf(req)); },
+  // ---- 계통 진단고사: 초1~고3 국·영·수 + 선택 과학·사회 ----
+  // 학년·과목으로 세션을 열고(start), 문항마다 답을 받아(answer) 서버가 채점·판정한다.
+  // 마지막 문항이 끝나면 결과를 학생 데이터(exam)에 남겨 강사·보호자 리포트에 바로 보이게 한다.
+  'POST /api/diag/start': async (req) => {
+    const u = needUser(req);
+    limit('diag:' + u.id, 80, 10 * 60000);
+    const b = await readBody(req);
+    const learner = diagTarget(u, b);
+    if (!learner || learner.role !== 'learner') throw new HttpError(403, 'learnerOnly');
+    return diag.start({ store, learnerId: learner.id, subject: clipStr(b.subject, 8), startGrade: clipStr(b.startGrade, 4), maxRise: intIn(b.maxRise, 0, 4, undefined) });
+  },
+  'POST /api/diag/answer': async (req) => {
+    const u = needUser(req);
+    limit('diag:' + u.id, 400, 10 * 60000);
+    const b = await readBody(req);
+    const id = clipStr(b.sessionId, 40), s = id ? store.getDiag(id) : null;
+    if (!s) throw new HttpError(404, 'diagNotFound');
+    const learner = db.users[s.learnerId];
+    if (!learner || !canWrite(u, learner)) throw new HttpError(403, 'forbidden');
+    const out = await diag.answer({ store, sessionId: id, choice: intIn(b.choice, 0, 3, -1) });
+    if (out.record) storeData(learner, { exam: sanitizers.exam([...(learner.data?.exam || []), out.record]) });
+    return { session: out.session, question: out.question, feedback: out.feedback, decided: out.decided, done: out.done, result: out.result, record: out.record };
+  },
+  'GET /api/diag/results': async (req, url) => { // 과목별 최신 결과 + 전체 기록(최신순)
+    const u = needUser(req);
+    const id = clipStr(url.searchParams.get('learnerId') || '', 40);
+    const l = id ? learnerOr404(u, id) : (u.role === 'learner' ? u : null);
+    if (!l) throw new HttpError(403, 'forbidden');
+    const exam = (l.data?.exam || []).slice().reverse();
+    const latest = {};
+    for (const r of exam) if (!latest[r.subject]) latest[r.subject] = r;
+    return { learner: { id: l.id, name: l.name }, exam, latest };
+  },
   'POST /api/plan': async (req) => { limit('ai:' + ip(req), 30, 10 * 60000); return makePlan(await readBody(req), langOf(req)); },
   'POST /api/quiz': async (req) => { limit('ai:' + ip(req), 30, 10 * 60000); return makeQuiz(await readBody(req), langOf(req)); },
 };
 
 // ---------- 경로 매개변수 라우트 (/api/students/:id ...) ----------
 const paramRoutes = [
+  // 계통 진단고사: 응시 도중 화면을 다시 열 때 진행 상태와 현재 문항
+  ['GET', /^\/api\/diag\/session\/([\w-]+)$/, async (req, url, [id]) => {
+    const u = needUser(req);
+    const s = store.getDiag(id);
+    if (!s) throw new HttpError(404, 'diagNotFound');
+    const l = db.users[s.learnerId];
+    if (!l || !canRead(u, l)) throw new HttpError(403, 'forbidden');
+    return diag.resume({ store, sessionId: id });
+  }],
   // 등록 기간: 종료일 연장(extendDays) / 직접 지정(endDate) / 상태(재원·휴원·퇴원) 변경
   ['POST', /^\/api\/students\/([\w-]+)\/period$/, async (req, url, [id]) => {
     const u = needUser(req); if (!isStaff(u)) throw new HttpError(403, 'staffOnly');

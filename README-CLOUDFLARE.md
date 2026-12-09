@@ -70,7 +70,8 @@ BASE_URL=https://smart-edu.<계정>.workers.dev ADMIN_EMAIL=... ADMIN_PASSWORD=.
 ```
 
 가입·로그인·세션·데이터 동기화·역할 권한·출결/입퇴실·메시지·상담일지·학부모 링크·강의 카탈로그·
-베타 의견·설정·백업·재설정 코드·비밀번호 변경·계정 삭제·정적 파일·보안 헤더까지 확인합니다.
+계통 진단고사(세션 시작·응시·결과 저장·조회, 정답 비노출)·베타 의견·설정·백업·재설정 코드·비밀번호 변경·
+계정 삭제·정적 파일·보안 헤더까지 확인합니다.
 `TEST_RATE_LIMIT=1` 은 같은 IP 로 20회 넘게 인증을 시도해 429 를 확인하는 검사라, 배포본에서는
 15분간 그 IP 의 로그인이 막히므로 필요할 때만 켜세요.
 
@@ -84,6 +85,7 @@ BASE_URL=https://smart-edu.<계정>.workers.dev ADMIN_EMAIL=... ADMIN_PASSWORD=.
 | 요청 처리 | 프로세스 메모리의 `db` 공유 | 요청마다 `users`·`kv` 를 D1 에서 읽어 메모리에서 처리하고 바뀐 행만 저장 |
 | 세션 | 메모리 + sessions 테이블 | 요청마다 `hash` 로 세션 1건 조회 |
 | 속도 제한 | 프로세스 메모리 Map | D1 `hits` 테이블 (isolate 가 여러 개여도 같은 한도) |
+| 계통 진단고사 | SQLite `diag` 테이블 | D1 `diag_sessions` 테이블 (`schema.sql`, `npm run db:init` 로 생성) |
 | 비밀번호 | `crypto.scryptSync` (salt+hash) | PBKDF2-SHA256 100,000회, `hash = "pbkdf2-sha256$<iter>$<hex>"` |
 | 백업 | SQLite `VACUUM INTO` 파일 | JSON 덤프(`users`+`kv`, 세션 토큰 해시 제외) |
 | 클라이언트 IP | `x-forwarded-for`(TRUST_PROXY=1) | `cf-connecting-ip` 우선(위조 불가) |

@@ -342,3 +342,17 @@ svg.trend { max-width:460px; }
 .lcard small { color:var(--sub); line-height:1.5; }
 .lhint { margin-top:1.6em; padding:12px 14px; border-radius:12px; background:var(--main2); color:var(--main-strong); font-weight:600; }
 @media (max-width:860px) { .lwho { grid-template-columns:1fr; } .sideuser { display:none; } .lhint { margin-bottom:80px; } .landing { margin-top:1vh; } #nav .navlabel { display:none; } }
+
+/* ---------- 계통 진단고사: 학년 사다리 · 보완 처방 ---------- */
+.ladder { display:flex; gap:3px; flex:1; min-width:0; }
+.ladder i { flex:1; height:14px; border-radius:4px; background:var(--surface-2); border:1px solid var(--line); }
+.ladder i.pass { background:var(--ok); border-color:var(--ok); }
+.ladder i.gap { background:var(--crit); border-color:var(--crit); }
+.ladder i.fail { background:color-mix(in srgb, var(--crit) 40%, var(--surface-2)); border-color:var(--crit); }
+.ladder i.todo { background:var(--surface-2); }
+i.lg { display:inline-block; width:12px; height:12px; border-radius:3px; vertical-align:-1px; }
+i.lg.pass { background:var(--ok); } i.lg.gap { background:var(--crit); } i.lg.fail { background:color-mix(in srgb, var(--crit) 40%, var(--surface-2)); border:1px solid var(--crit); }
+i.lg.todo { background:var(--surface-2); border:1px solid var(--line); }
+.planlist { margin:6px 0 10px; padding-left:1.3em; } .planlist li { margin:10px 0; line-height:1.55; }
+.planlist li .tag { margin-left:4px; }
+.tiles .tile.ok b { color:var(--ok); }
