@@ -75,10 +75,11 @@ const interpretationsFor = (l) => (typeof interventions === 'function' ? interve
 
 // 위쪽 학생 전환 막대
 function studentBar() {
-  const v = state.viewAs, opts = roster.learners.filter((l) => l.enroll !== 'left');
-  if (!roster.loaded && !roster.loading) loadRoster();
-  return `<div class="viewas noprint"><button id="backlist" title="${t('back_list')}">←</button>
-    <select id="stusw" aria-label="${t('sd_switch')}">${opts.some((l) => l.id === v.id) ? '' : `<option value="${esc(v.id)}">${esc(v.name)}</option>`}${opts.map((l) => `<option value="${esc(l.id)}" ${l.id === v.id ? 'selected' : ''}>${esc(l.name)}${l.className ? ' · ' + esc(l.className) : ''}</option>`).join('')}</select>
+  const v = state.viewAs, isG = roleOf() === 'guardian', opts = isG ? [] : roster.learners.filter((l) => l.enroll !== 'left');
+  if (!isG && !roster.loaded && !roster.loading) loadRoster();
+  return `<div class="viewas noprint"><button id="backlist" title="${t('back_list')}">←${isG ? ' ' + t('tab_dash') : ''}</button>
+    <select id="stusw" aria-label="${t('sd_switch')}"${isG ? ' hidden' : ''}>${opts.some((l) => l.id === v.id) ? '' : `<option value="${esc(v.id)}">${esc(v.name)}</option>`}${opts.map((l) => `<option value="${esc(l.id)}" ${l.id === v.id ? 'selected' : ''}>${esc(l.name)}${l.className ? ' · ' + esc(l.className) : ''}</option>`).join('')}</select>
+    ${isG ? `<b>${esc(v.name)}</b>` : ''}
     ${v.teacher ? `<span class="sub">${t('teacher_lbl')}: ${esc(v.teacher.name)}</span>` : ''}
     ${!state.ro && !v.managed && !PREVIEW ? `<button id="resetcode" class="sub">🔑 ${t('reset_issue')}</button>` : ''}<span class="sub" id="resetmsg"></span></div>`;
 }

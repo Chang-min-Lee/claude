@@ -193,8 +193,9 @@ function render() {
   $('#nav').hidden = false;
   if (onboarding) guestNav();
   else {
-    $('#nav').innerHTML = tabs.map((k) => { const n = tabBadge(k); return `<button data-tab="${k}" class="${k === state.tab || (state.tab === 'register' && k === 'roster') ? 'on' : ''}">${icon(k)}<span>${t('tab_' + k)}</span>${n ? `<b class="dot">${n}</b>` : ''}</button>`; }).join('');
-    $('#nav').querySelectorAll('button').forEach((b) => (b.onclick = () => { state.tab = b.dataset.tab; if (typeof roster !== 'undefined' && ['roster', 'classes', 'cafe'].includes(state.tab)) roster.loaded = false; if (typeof an !== 'undefined' && state.tab === 'data') an.data = null; render(); scrollTo(0, 0); }));
+    $('#nav').innerHTML = tabs.map((k) => { const n = tabBadge(k); return `<button data-tab="${k}" class="${k === state.tab || (state.tab === 'register' && k === 'roster') ? 'on' : ''}">${icon(k)}<span>${t('tab_' + k)}</span>${n ? `<b class="dot">${n}</b>` : ''}</button>`; }).join('') + (PREVIEW && state.user ? `<button data-home="1">${icon('home')}<span>${t('btn_back').replace(/^←\s*/, '')}</span></button>` : '');
+    $('#nav').querySelectorAll('[data-tab]').forEach((b) => (b.onclick = () => { state.tab = b.dataset.tab; if (typeof roster !== 'undefined' && ['roster', 'classes', 'cafe'].includes(state.tab)) roster.loaded = false; if (typeof an !== 'undefined' && state.tab === 'data') an.data = null; render(); scrollTo(0, 0); }));
+    const hb = $('#nav').querySelector('[data-home]'); if (hb) hb.onclick = () => demoSwitch('landing');
   }
   sideUser();
   if (onboarding) { state.tab === 'account' ? renderAccount(app) : state.trial ? renderOnboarding(app) : renderLanding(app); app.insertAdjacentHTML('beforeend', legalFooter()); app.insertAdjacentHTML('afterbegin', betaBanner()); if ($('#betaclose')) $('#betaclose').onclick = () => { betaHidden = true; render(); }; return; }
@@ -253,6 +254,7 @@ function renderLanding(app) {
 // 제목(로고)을 누르면 홈으로: 로그아웃 상태는 시작 화면, 로그인 상태는 각자의 첫 화면
 function goHome() {
   if (state.viewAs) { closeStudent(); return; }
+  if (PREVIEW && state.user) { demoSwitch('landing'); return; }
   state.authMode = 'login';
   if (!state.user && !state.profile) { state.trial = false; state.tab = 'home'; }
   else state.tab = tabsNow()[0] || 'home';
