@@ -78,23 +78,24 @@
     }
     if (blk.levelIndex === 0) { // 바닥: 같은 레벨의 두 번째 문항으로 한 번 더 확인
       const already = state.blocks.some((b) => b.kind === 'confirm');
-      return already ? null : { levelIndex: 0, itemIndex: 1, kind: 'confirm' };
+      return already ? null : { levelIndex: 0, itemIndex: state.cfg.variant ? 0 : 1, kind: 'confirm' }; // 다른 벌의 문항으로 다시 확인
     }
     const down = blk.levelIndex - 1; // 경계 확정: 한 단계 아래
     return state.visited[curriculum.levelIds[down]] ? null : { levelIndex: down, itemIndex: 0, kind: 'probe' };
   }
 
-  function start({ curriculum, bank, startLevel, rise, passMark, maxQuestions }) {
+  // variant 0/1: 같은 단원의 두 문항 중 어느 벌로 물을지(재응시 때 문항이 겹치지 않게 서버가 고른다).
+  function start({ curriculum, bank, startLevel, rise, passMark, maxQuestions, variant }) {
     if (!curriculum || !bank) throw new Error('curriculum and bank are required');
     const startIndex = startLevel ? curriculum.levelIndexOf(startLevel) : 0;
     if (startIndex < 0) throw new Error(`unknown level: ${startLevel}`);
     const state = {
       v: 1, track: 'klt', startLevel: curriculum.levelIds[startIndex],
-      cfg: { rise: num(rise, 1, 4, DEFAULTS.rise), passMark: num(passMark, 2, 4, DEFAULTS.passMark), maxQuestions: num(maxQuestions, 8, 40, DEFAULTS.maxQuestions) },
+      cfg: { rise: num(rise, 1, 4, DEFAULTS.rise), passMark: num(passMark, 2, 4, DEFAULTS.passMark), maxQuestions: num(maxQuestions, 8, 40, DEFAULTS.maxQuestions), variant: Number(variant) === 1 ? 1 : 0 },
       asked: 0, correct: 0, tasks: [], current: null, blk: null, blocks: [], history: [],
       visited: {}, passed: {}, failedAt: null, done: false, truncated: false,
     };
-    pushBlock(state, startIndex, 0, 'probe', curriculum);
+    pushBlock(state, startIndex, state.cfg.variant, 'probe', curriculum);
     pull(state);
     return { state, question: questionOf(state, bank) };
   }

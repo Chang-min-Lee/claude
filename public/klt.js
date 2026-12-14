@@ -55,7 +55,7 @@ async function kltBegin() {
   kl.records = []; kl.trail = []; kl.feedback = null; kl.decided = null; kl.question = null; kl.msg = ''; kl.result = null; kl.detail = null;
   if (kltLocalMode()) { // 체험·미리보기: 브라우저에서 같은 엔진으로 계산
     kl.local = true;
-    const out = KltEngine.start({ curriculum: KCUR(), bank: KLT_DATA.bank });
+    const out = KltEngine.start({ curriculum: KCUR(), bank: KLT_DATA.bank, variant: Math.random() < 0.5 ? 0 : 1 });
     kl.state = out.state;
     kl.session = { startLevel: out.state.startLevel, asked: 0, max: out.state.cfg.maxQuestions };
     kl.question = kltDecoQ(out.question);

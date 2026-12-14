@@ -213,6 +213,24 @@ describe('적응형 레벨 판정 엔진', () => {
     assert.throws(() => ENGINE.start({ curriculum, bank, startLevel: 't9' }), /unknown level/);
   });
 
+  test('재응시 문항 교체: variant 1 은 같은 단원의 두 번째 문항으로 묻는다', () => {
+    const a = ENGINE.start({ curriculum, bank });
+    const b = ENGINE.start({ curriculum, bank, variant: 1 });
+    assert.equal(a.question.itemIndex, 0);
+    assert.equal(b.question.itemIndex, 1);
+    assert.notEqual(a.question.q, b.question.q);
+    // Level 0 에서 막히면 다른 버의 문항(itemIndex 0)으로 다시 확인한다
+    let state = b.state, question = b.question, itemIndexes = [];
+    while (question) {
+      itemIndexes.push(question.itemIndex);
+      const item = bank[question.nodeId][question.itemIndex];
+      const r = ENGINE.answer(state, (item.answer + 1) % 4, { curriculum, bank });
+      state = r.state; question = r.question;
+    }
+    assert.equal(itemIndexes.length, 8);
+    assert.deepEqual(itemIndexes, [1, 1, 1, 1, 0, 0, 0, 0]);
+  });
+
   test('이미 배운 학생은 TOPIK 2급부터 시작할 수 있다', () => {
     const { state } = ENGINE.start({ curriculum, bank, startLevel: 't2' });
     assert.equal(state.startLevel, 't2');

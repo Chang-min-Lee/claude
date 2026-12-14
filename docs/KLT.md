@@ -44,6 +44,7 @@ result(state)
 
 - 문항 수: 보통 **16문항**, 최대 **20문항**(상한 `maxQuestions=20`). 상한에 닿으면 `truncated: true`.
 - Level 0 재확인까지 포함하면 최소 8문항.
+- 구간을 넘길 때 묻는 문항은 **두 벌(variant 0/1)** 중에서 서버가 무작위로 고릅니다. 같은 단원의 두 문항을 번갈아 쓰므로 **재응시 때 문항이 반복되지 않습니다**(Level 0 재확인은 반대 벌로 묻습니다).
 - 시작 레벨을 지정할 수 있습니다(기본 Level 0, `startLevel: 't2'` 등). 이미 배운 학생은 중간부터 시작해 문항을 아낄 수 있습니다.
 - `start/answer/result` 는 상태를 바꾸지 않는 순수 함수이고 상태는 JSON 저장이 가능합니다.
 
@@ -72,7 +73,7 @@ result(state)
 
 | 경로 | 설명 |
 |---|---|
-| `POST /api/klt/start` | `{ startLevel?, learnerId? }` → `{ session{id,kind:'klt',startLevel,asked,max}, question }` |
+| `POST /api/klt/start` | `{ startLevel?, learnerId?, variant? }` → `{ session{id,kind:'klt',startLevel,asked,max}, question }` |
 | `POST /api/klt/answer` | `{ sessionId, choice }` → `{ question?, feedback?, decided?, done, result?, record? }` |
 | `GET /api/klt/session/:id` | 응시 도중 다시 열기(진행 상태·현재 문항) |
 | `GET /api/klt/results?learnerId=` | 최신순 기록 + 최근 판정 |
