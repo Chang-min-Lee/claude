@@ -28,12 +28,13 @@ const DEFAULTS = {
   grades: [], checkins: [], closeouts: [], diag: {}, diagHist: [],
   visits: [], // 스터디카페 입·퇴실 기록
   exam: [], // 계통 진단고사 결과(서버가 채점·저장 — 화면에서는 읽기만)
+  klt: [], // 한국어 레벨테스트 결과(서버가 채점·저장 — 화면에서는 읽기만)
   attendance: {}, // 출결(강사 기록) 날짜 → p/l/a/e
   intake: { concern: '', goal: '', strengths: '', interests: '', habits: '', background: '' }, // 초기 상담 문진
   career: { job: '', industry: '', years: 0, target: '', targetIndustry: '', skills: [], motive: '', constraints: '' }, jobs: [], // 성인·대학생 커리어
   messages: [], counsel: [], // 서버가 관리(POST 전용) — 화면에서는 읽기만
 };
-const SERVER_KEYS = ['messages', 'counsel', 'exam'];
+const SERVER_KEYS = ['messages', 'counsel', 'exam', 'klt'];
 const SYNC = Object.keys(DEFAULTS).filter((k) => !SERVER_KEYS.includes(k)); // 저장(PUT) 대상
 const LOAD_KEYS = Object.keys(DEFAULTS);
 const normalize = (k, v) => (v === null || v === undefined ? clone(DEFAULTS[k]) : (['goal', 'consent', 'intake', 'career'].includes(k) ? { ...DEFAULTS[k], ...v } : v));
@@ -134,8 +135,8 @@ function profileForAI() {
 }
 
 // ---- 화면 전환 ----
-const LEARNER_TABS = ['home', 'exam', 'tests', 'study', 'plan', 'career', 'report', 'messages', 'quiz', 'coach', 'account'];
-const STUDENT_VIEW_TABS = ['sdash', 'input', 'exam', 'tests', 'plan', 'career', 'report', 'counsel', 'messages']; // 강사가 학생을 열었을 때
+const LEARNER_TABS = ['home', 'exam', 'klt', 'tests', 'study', 'plan', 'career', 'report', 'messages', 'quiz', 'coach', 'account'];
+const STUDENT_VIEW_TABS = ['sdash', 'input', 'exam', 'klt', 'tests', 'plan', 'career', 'report', 'counsel', 'messages']; // 강사가 학생을 열었을 때
 const GUARDIAN_TABS = ['dash', 'account'];
 const STAFF_TABS = ['roster', 'classes', 'cafe', 'data', 'staff', 'account']; // 학생 등록(register)은 학생 목록의 버튼으로 들어간다
 const STAFF_HIDDEN = ['register'];
@@ -148,6 +149,7 @@ const ICONS = {
   home: '<path d="M3 11.5 12 4l9 7.5"/><path d="M5.5 10.5V20h13v-9.5"/><path d="M10 20v-5h4v5"/>',
   tests: '<rect x="6" y="4" width="12" height="17" rx="2"/><path d="M9 4h6v3H9z"/><path d="m9.5 13.5 2 2 3.5-4"/>',
   exam: '<path d="M4 19V5"/><path d="M4 19h16"/><path d="M7 16V11M11 16V7M15 16v-3M19 16V9"/>',
+  klt: '<path d="M4 6.5h7.5v13H4z"/><path d="M12.5 6.5H20v13h-7.5z"/><path d="M6.5 10h2.5M6.5 13h2.5M15 10h2.5M15 13h2.5"/>',
   study: '<path d="M3 5.5c3-1 6-.6 9 1.5 3-2.1 6-2.5 9-1.5V19c-3-1-6-.6-9 1.5C9 18.4 6 18 3 19z"/><path d="M12 7v13"/>',
   plan: '<rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/>',
   report: '<path d="M6.5 3.5h8l4 4V20a1 1 0 0 1-1 1h-11a1 1 0 0 1-1-1V4.5a1 1 0 0 1 1-1z"/><path d="M14 3.5V8h4.5M9 13h6M9 16.5h4"/>',
@@ -181,7 +183,7 @@ function tabsNow() {
   if (role === 'teacher' || role === 'admin') return STAFF_TABS.filter((k) => (k !== 'staff' || role === 'admin') && (k !== 'cafe' || cafeOn()));
   return LEARNER_TABS.filter(tabOk);
 }
-const RENDERERS = () => ({ sdash: renderSdash, cafe: renderCafe, classes: renderClasses, data: renderAnalytics, career: renderCareer, home: renderHome, input: renderInput, tests: renderTests, exam: renderExam, messages: renderMessages, counsel: renderCounsel, study: renderStudy, plan: renderPlan, report: renderReport, quiz: renderQuiz, coach: renderCoach, account: renderAccount, dash: renderDash, roster: renderRoster, register: renderRegister, staff: renderStaffMgmt });
+const RENDERERS = () => ({ sdash: renderSdash, cafe: renderCafe, classes: renderClasses, data: renderAnalytics, career: renderCareer, home: renderHome, input: renderInput, tests: renderTests, exam: renderExam, klt: renderKlt, messages: renderMessages, counsel: renderCounsel, study: renderStudy, plan: renderPlan, report: renderReport, quiz: renderQuiz, coach: renderCoach, account: renderAccount, dash: renderDash, roster: renderRoster, register: renderRegister, staff: renderStaffMgmt });
 function render() {
   const app = $('#app');
   document.documentElement.lang = lang; document.title = orgName(); $('#title').textContent = orgName();

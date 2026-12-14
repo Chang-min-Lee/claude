@@ -16,6 +16,9 @@ const { sanitizeCourse, sanitizers, sanitizeData, DATA_KEYS, CLIENT_KEYS, STAFF_
 const DIAG_DATA = require('./public/diag-data');
 const DiagEngine = require('./public/diag-engine');
 const { createDiag } = require('./lib/diag-api');
+const KLT_DATA = require('./public/klt-data');
+const KltEngine = require('./public/klt-engine');
+const { createKlt } = require('./lib/klt-api');
 const SEC_HEADERS = {
   'Content-Security-Policy': "default-src 'self'; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
   'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer', 'Cache-Control': 'no-store',
@@ -60,6 +63,7 @@ const M = {
     resetBad: '재설정 코드가 올바르지 않거나 만료됐어요.', noReset: '이메일 계정이 있는 사용자만 재설정 코드를 발급할 수 있어요.',
     msgEmpty: '메시지를 입력해 주세요.', noNote: '내용을 입력해 주세요.',
     diagSubject: '진단 과목이 올바르지 않아요.', diagGrade: '학년을 초1~고3 중에서 골라 주세요.', diagNotFound: '진단 세션을 찾을 수 없어요.', diagExpired: '진단 시간이 지났어요. 새로 시작해 주세요.',
+    kltLevel: '레벨을 Level 0~TOPIK 6급 중에서 골라 주세요.', kltNotFound: '레벨테스트 세션을 찾을 수 없어요.', kltExpired: '레벨테스트 시간이 지났어요. 새로 시작해 주세요.',
     noKeyChat: 'AI 코치를 쓰려면 서버에 ANTHROPIC_API_KEY 환경변수를 설정해 주세요. (진로검사·학습관리는 키 없이도 사용할 수 있어요.)',
   },
   vi: {
@@ -77,6 +81,7 @@ const M = {
     resetBad: 'Mã đặt lại không đúng hoặc đã hết hạn.', noReset: 'Chỉ có thể cấp mã đặt lại cho người dùng đã có tài khoản email.',
     msgEmpty: 'Vui lòng nhập tin nhắn.', noNote: 'Vui lòng nhập nội dung.',
     diagSubject: 'Môn chẩn đoán không hợp lệ.', diagGrade: 'Hãy chọn lớp từ lớp 1 đến lớp 12.', diagNotFound: 'Không tìm thấy phiên chẩn đoán.', diagExpired: 'Phiên chẩn đoán đã hết hạn. Hãy bắt đầu lại.',
+    kltLevel: 'Hãy chọn trình độ từ Level 0 đến TOPIK 6.', kltNotFound: 'Không tìm thấy phiên kiểm tra trình độ.', kltExpired: 'Phiên kiểm tra trình độ đã hết hạn. Hãy bắt đầu lại.',
     noKeyChat: 'Để dùng AI, hãy cài biến môi trường ANTHROPIC_API_KEY trên máy chủ. (Trắc nghiệm sở thích và quản lý học tập vẫn dùng được khi không có khóa.)',
   },
 };
@@ -85,6 +90,7 @@ class HttpError extends Error { constructor(code, key, raw) { super(raw || key);
 
 // 계통 진단고사 서비스(엔진 + 세션 저장). 채점은 서버에서만 한다.
 const diag = createDiag({ data: DIAG_DATA, engine: DiagEngine, fail: (code, key) => new HttpError(code, key) });
+const klt = createKlt({ data: KLT_DATA, engine: KltEngine, fail: (code, key) => new HttpError(code, key) });
 // 응시 대상: 학생 본인, 또는 강사·관리자가 담당하는 학생(learnerId 지정)
 function diagTarget(u, body) {
   if (u.role === 'learner') {
@@ -351,6 +357,7 @@ function summarize(u, todayStr, viewer) {
     inNow: (d.visits || []).some((v) => !v.out), seat: d.profile?.seat || '', passType: d.profile?.passType || '', startDate: d.profile?.startDate || '', endDate: d.profile?.endDate || d.profile?.passEnd || '', endDays: (d.profile?.endDate || d.profile?.passEnd) ? daysBetween(todayStr, d.profile?.endDate || d.profile?.passEnd) : null, todayMin: (d.log || {})[todayStr] || 0,
     orgType: d.profile?.orgType || '', className: d.profile?.className || '', enroll: d.profile?.status || 'active', nextSession: d.profile?.nextSession || '', att: attRecent, attRate,
     exam: (d.exam || []).slice(-3), // 계통 진단고사 최근 결과(강사·보호자 요약용)
+    klt: (d.klt || []).slice(-3), // 한국어 레벨테스트 최근 결과(강사·보호자 요약용)
   };
 }
 
@@ -706,6 +713,36 @@ const routes = {
     for (const r of exam) if (!latest[r.subject]) latest[r.subject] = r;
     return { learner: { id: l.id, name: l.name }, exam, latest };
   },
+  // ---- 한국어 레벨테스트: 입문 + TOPIK 1~6급 (베트남어 병기) ----
+  // 레벨 블록(영역 4문항)을 위아래로 오가며 판정하고, 끝나면 학생 데이터(klt)에 남긴다.
+  'POST /api/klt/start': async (req) => {
+    const u = needUser(req);
+    limit('klt:' + u.id, 40, 10 * 60000);
+    const b = await readBody(req);
+    const learner = diagTarget(u, b);
+    if (!learner || learner.role !== 'learner') throw new HttpError(403, 'learnerOnly');
+    return klt.start({ store, learnerId: learner.id, startLevel: clipStr(b.startLevel, 4) });
+  },
+  'POST /api/klt/answer': async (req) => {
+    const u = needUser(req);
+    limit('klt:' + u.id, 200, 10 * 60000);
+    const b = await readBody(req);
+    const id = clipStr(b.sessionId, 40), s = id ? store.getDiag(id) : null;
+    if (!s || s.kind !== 'klt') throw new HttpError(404, 'kltNotFound');
+    const learner = db.users[s.learnerId];
+    if (!learner || !canWrite(u, learner)) throw new HttpError(403, 'forbidden');
+    const out = await klt.answer({ store, sessionId: id, choice: intIn(b.choice, 0, 3, -1) });
+    if (out.record) storeData(learner, { klt: sanitizers.klt([...(learner.data?.klt || []), out.record]) });
+    return { session: out.session, question: out.question, feedback: out.feedback, decided: out.decided, done: out.done, result: out.result, record: out.record };
+  },
+  'GET /api/klt/results': async (req, url) => { // 최신순 기록 + 최신 결과
+    const u = needUser(req);
+    const id = clipStr(url.searchParams.get('learnerId') || '', 40);
+    const l = id ? learnerOr404(u, id) : (u.role === 'learner' ? u : null);
+    if (!l) throw new HttpError(403, 'forbidden');
+    const list = (l.data?.klt || []).slice().reverse();
+    return { learner: { id: l.id, name: l.name }, klt: list, latest: list[0] || null };
+  },
   'POST /api/plan': async (req) => { limit('ai:' + ip(req), 30, 10 * 60000); return makePlan(await readBody(req), langOf(req)); },
   'POST /api/quiz': async (req) => { limit('ai:' + ip(req), 30, 10 * 60000); return makeQuiz(await readBody(req), langOf(req)); },
 };
@@ -720,6 +757,15 @@ const paramRoutes = [
     const l = db.users[s.learnerId];
     if (!l || !canRead(u, l)) throw new HttpError(403, 'forbidden');
     return diag.resume({ store, sessionId: id });
+  }],
+  // 한국어 레벨테스트: 응시 도중 화면을 다시 열 때
+  ['GET', /^\/api\/klt\/session\/([\w-]+)$/, async (req, url, [id]) => {
+    const u = needUser(req);
+    const s = store.getDiag(id);
+    if (!s || s.kind !== 'klt') throw new HttpError(404, 'kltNotFound');
+    const l = db.users[s.learnerId];
+    if (!l || !canRead(u, l)) throw new HttpError(403, 'forbidden');
+    return klt.resume({ store, sessionId: id });
   }],
   // 등록 기간: 종료일 연장(extendDays) / 직접 지정(endDate) / 상태(재원·휴원·퇴원) 변경
   ['POST', /^\/api\/students\/([\w-]+)\/period$/, async (req, url, [id]) => {

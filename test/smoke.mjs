@@ -304,6 +304,37 @@ const run = async () => {
   const d2 = await post('/api/diag/start', { subject: 'sci', startGrade: 'e3' }, { token: dTok });
   eq((await get('/api/diag/session/' + d2.json.session.id, { token: dTok })).json?.question?.nodeId, d2.json.question.nodeId, 'diag session resume');
 
+  // 14.9 한국어 레벨테스트: 세션 시작 → 8~20문항 응시 → 판정·추천 반·로드맵 저장·조회
+  const kStart = await post('/api/klt/start', {}, { token: dTok });
+  eq(kStart.status, 200, 'klt start 200');
+  ok(kStart.json?.session?.kind === 'klt' && kStart.json?.question?.choices?.length === 4, 'klt returns first question');
+  ok(!('answer' in (kStart.json?.question || {})) && !('explain' in (kStart.json?.question || {})), 'klt question hides answer');
+  ok(!!kStart.json?.question?.qVi && !!kStart.json?.question?.levelLabel, 'klt question is bilingual (qVi + level)');
+  eq(kStart.json?.session?.startLevel, 'k0', 'klt starts at Level 0');
+  eq((await post('/api/klt/start', { startLevel: 't9' }, { token: dTok })).status, 400, 'klt bad level 400');
+  eq((await post('/api/klt/start', {})).status, 401, 'klt start needs login');
+  let kq = kStart.json?.question, kLast = null, kGuard = 0;
+  while (kq && kGuard++ < 40) {
+    kLast = await post('/api/klt/answer', { sessionId: kStart.json.session.id, choice: 0 }, { token: dTok });
+    if (kLast.status !== 200) break;
+    if (kLast.json.done) break;
+    kq = kLast.json.question;
+  }
+  eq(kLast?.status, 200, 'klt answer 200');
+  eq(kLast?.json?.done, true, 'klt session finishes');
+  ok(['k0', 't1', 't2', 't3', 't4', 't5', 't6'].includes(kLast?.json?.result?.level), 'klt judged a level');
+  ok(!!kLast?.json?.result?.className && Array.isArray(kLast?.json?.result?.roadmap) && kLast.json.result.roadmap.length === 4, 'klt result has class + roadmap');
+  ok(Array.isArray(kLast?.json?.result?.strands) && kLast.json.result.strands.length === 4, 'klt result has 4 strands');
+  ok(kLast?.json?.result?.asked >= 8 && kLast.json.result.asked <= 20, 'klt asked 8-20 questions');
+  const kRes = await get('/api/klt/results', { token: dTok });
+  ok((kRes.json?.klt || []).length >= 1 && !!kRes.json.latest?.level, 'klt results stored in D1');
+  await put('/api/data', { data: { klt: [{ level: 't6', date: today, asked: 16, correct: 16 }] } }, { token: dTok });
+  const kMe = await get('/api/me', { token: dTok });
+  ok((kMe.json?.data?.klt || []).length === 1 && kMe.json.data.klt[0].level !== 't6', 'client cannot overwrite klt results');
+  const k2 = await post('/api/klt/start', {}, { token: dTok });
+  eq((await get('/api/klt/session/' + k2.json.session.id, { token: dTok })).json?.question?.nodeId, k2.json.question.nodeId, 'klt session resume');
+  eq((await get('/api/klt/session/' + d2.json.session.id, { token: dTok })).status, 404, 'klt ignores diag sessions');
+
   // 15. 속도 제한: 같은 IP 로 21번째 인증 요청은 429.
   //     로컬 dev 에서는 모든 요청이 같은 IP 로 보이므로(cf-connecting-ip), 이 검사는 한 번만 돌릴 수 있다.
   //     TEST_RATE_LIMIT=1 일 때만 실행한다(배포본에서 반복 실행하면 15분간 로그인이 막힌다).

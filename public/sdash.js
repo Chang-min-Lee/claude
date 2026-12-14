@@ -68,6 +68,7 @@ function renderSdash(app) {
       <div class="card"><h2>${t('sd_model')}${org ? ` <span class="sub">${t('ot_' + org)}</span>` : ''}</h2>${modelBox}</div></div>
     <div class="card"><h2>${t('sd_trend')}</h2>${weeklyTrendSvg()}<p class="sub">${t('sd_trend_help')}</p></div>
     <div class="card"><h2>${t('ex_title')}</h2>${examRowsHtml()}<div class="actions"><button data-sdgo="exam">${t('ex_open_result')}</button></div></div>
+    <div class="card"><h2>${t('kl_title')}</h2>${kltRowsHtml()}<div class="actions"><button data-sdgo="klt">${t('kl_detail')}</button></div></div>
     <div class="card"><h2>${t('sd_shortcuts')}</h2><div class="actions"><button data-sdgo="report">${t('tab_report')}</button><button data-sdgo="counsel">${t('tab_counsel')}</button><button data-sdgo="tests">${t('tab_tests')}</button><button data-sdgo="input">${t('tab_input')}</button><button data-sdgo="messages">${t('tab_messages')}</button></div></div>`;
   app.querySelectorAll('[data-sdgo]').forEach((b) => (b.onclick = () => { state.tab = b.dataset.sdgo; render(); scrollTo(0, 0); }));
 }

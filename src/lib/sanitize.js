@@ -23,6 +23,12 @@ const GRADE_IDS = ['e1', 'e2', 'e3', 'e4', 'e5', 'e6', 'm1', 'm2', 'm3', 'h1', '
 const DIAG_SUBJECTS = ['kor', 'eng', 'math', 'sci', 'soc'];
 const gradeId = (v) => (GRADE_IDS.includes(v) ? v : '');
 
+// 한국어 레벨테스트(입문 + TOPIK 1~6급). 문항·레벨 계통도는 public/klt-*.js 에 있고, 여기서는 저장되는 결과만 검증한다.
+const KLT_LEVELS = ['k0', 't1', 't2', 't3', 't4', 't5', 't6'];
+const KLT_STRANDS = ['hangul', 'vocab', 'grammar', 'conv'];
+const KLT_CLASSES = ['beginner', 'elementary', 'intermediate', 'advanced'];
+const kltLevel = (v) => (KLT_LEVELS.includes(v) ? v : '');
+
 const clip = (v, n) => String(v ?? '').trim().slice(0, n); // HTML 이스케이프는 화면 출력 시점(esc)에서 처리한다
 const int = (v, lo, hi, d) => { const n = parseInt(v, 10); return Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : d; };
 // 범위를 벗어난 값은 보정하지 않고 -1(무효)로 처리
@@ -161,12 +167,26 @@ const sanitizers = {
       truncated: !!r.truncated,
     };
   }).filter((r) => r.subject && r.date),
+  // 한국어 레벨테스트 결과: 판정 등급과 영역별 도달 레벨만 저장한다(문구는 화면에서 계통도로 만든다).
+  // 서버가 채점·판정해 저장하므로 클라이언트 PUT 으로는 쓸 수 없다(SERVER_ONLY).
+  klt: (list) => arr(list, 12).map((r) => {
+    r = obj(r);
+    return {
+      id: clip(r.id, 40), date: dateOr(r.date), at: clip(r.at, 30),
+      level: kltLevel(r.level), asked: int(r.asked, 0, 40, 0), correct: int(r.correct, 0, 40, 0),
+      classId: KLT_CLASSES.includes(r.classId) ? r.classId : '',
+      strands: arr(r.strands, 4).map((s) => ({ id: KLT_STRANDS.includes(s?.id) ? s.id : '', level: kltLevel(s?.level) })).filter((s) => s.id),
+      weaknesses: arr(r.weaknesses, 4).filter((x) => KLT_STRANDS.includes(x)),
+      strengths: arr(r.strengths, 4).filter((x) => KLT_STRANDS.includes(x)),
+      complete: !!r.complete, truncated: !!r.truncated,
+    };
+  }).filter((r) => r.level && r.date),
 };
 
 const DATA_KEYS = Object.keys(sanitizers);
 // 강의(인강) 추천용 학습 유형 태그
 const COURSE_TAGS = ['managed', 'selfdriven', 'short', 'long', 'visual', 'concept', 'story', 'live', 'solo', 'gentle', 'intensive'];
-const SERVER_ONLY = ['messages', 'counsel', 'exam']; // 서버가 직접 쓰는 키: 클라이언트 PUT 으로는 바꿀 수 없다
+const SERVER_ONLY = ['messages', 'counsel', 'exam', 'klt']; // 서버가 직접 쓰는 키: 클라이언트 PUT 으로는 바꿀 수 없다
 const CLIENT_KEYS = DATA_KEYS.filter((k) => !SERVER_ONLY.includes(k)); // PUT 으로 저장 가능한 키
 const STAFF_KEYS = ['attendance']; // 강사·관리자만 쓸 수 있는 키(학생 본인은 못 씀)
 const MAX_DATA_BYTES = 600 * 1024;
@@ -189,4 +209,4 @@ function sanitizeCourse(c) {
   };
 }
 
-export { sanitizers, sanitizeCourse, COURSE_TAGS, ORG_TYPES, STAFF_KEYS, ENROLL, ATT, JOB_STATUS, GROUPS, GOAL_TYPES, KINDS, DEEP_CATS, SHARED_DEEP, GRADE_IDS, DIAG_SUBJECTS, DATA_KEYS, CLIENT_KEYS, MAX_DATA_BYTES, sanitizeData, sanitizeDeep, clip, int, isDate, arr, obj };
+export { sanitizers, sanitizeCourse, COURSE_TAGS, ORG_TYPES, STAFF_KEYS, ENROLL, ATT, JOB_STATUS, GROUPS, GOAL_TYPES, KINDS, DEEP_CATS, SHARED_DEEP, GRADE_IDS, DIAG_SUBJECTS, KLT_LEVELS, KLT_STRANDS, KLT_CLASSES, DATA_KEYS, CLIENT_KEYS, MAX_DATA_BYTES, sanitizeData, sanitizeDeep, clip, int, isDate, arr, obj };
