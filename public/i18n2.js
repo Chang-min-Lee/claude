@@ -1,11 +1,11 @@
 // 계획·리포트·종합검사·강사 콘솔 문구 (i18n.js 의 UI/CONTENT 를 확장)
 Object.assign(UI.ko, {
-  tab_plan: '계획', tab_report: '리포트', tab_roster: '학생 목록', tab_register: '학생 등록', tab_staff: '강사 관리',
+  tab_plan: '계획', tab_report: '리포트', tab_roster: '수강생 목록', tab_register: '수강생 등록', tab_staff: '강사 관리',
   sub_schedule: '시간표', sub_weekplan: '주간계획', sub_goal: '목표·D-day', sub_grades: '성적', sub_comp: '종합 결과', sub_student: '학생용', sub_parent: '학부모용', sub_diag: '진단서', sub_teacher: '강사용',
   kind_self: '자기주도학습', kind_school: '학교 내신형', kind_extra: '비교과', gt_abroad: '유학·자격시험', gt_school: '학교·입시', gt_career: '취업·진로', gt_general: '일반 자기계발',
   role_teacher: '강사', role_admin: '관리자', st_ok: '정상', st_watch: '개입 필요',
   btn_delete_item: '삭제', btn_edit: '수정', btn_next_test: '다음 검사', btn_open: '열기', btn_open_report: '리포트 보기', btn_prev: '이전', btn_print: '인쇄', btn_reload: '새로고침', btn_save: '저장', saved: '저장했어요.',
-  back_list: '학생 목록', teacher_lbl: '담당', unassigned: '미배정', managed: '강사 등록', read_only: '읽기 전용',
+  back_list: '수강생 목록', teacher_lbl: '담당', unassigned: '미배정', managed: '강사 등록', read_only: '읽기 전용',
   acc_staff_desc: '강사/관리자 계정이에요. 학생 목록에서 담당 학생을 관리해요.',
   ci_title: '출석 체크인', ci_btn: '출석 체크인', ci_done: '오늘 체크인 완료 ({time})',
   claim_title: '선생님이 등록한 학생 계정 활성화', claim_desc: '선생님이 나를 등록해 주셨다면, 받은 활성화 코드로 내 로그인 계정을 만들 수 있어요.', claim_code_ph: '활성화 코드(8자리)', claim_btn: '계정 활성화',
@@ -50,12 +50,12 @@ Object.assign(UI.ko, {
   ta_idle: '최근 3일 이상 학습·출석 기록이 없어요. 연락해서 상황을 확인해 주세요.', ta_dday: 'D-{n} 임박 — "{label}" 준비 상황을 최종 점검하세요.', ta_tasks: '이번 주 목표 {d}/{n}건 완료 — 미완료 항목을 점검하세요.',
   ta_weekplan: '주간 계획표에 아직 이행하지 못한 칸이 있어요.', ta_ok: '현재 페이스를 유지해도 좋아요.', ta_note: '강사 코멘트', ta_note_help: '학부모용 리포트에 표시돼요.', ta_wb_h: '정서웰빙', ta_wb_shared: '학생이 공유에 동의한 정서웰빙 결과가 있어요. 종합 결과 탭에서 확인하세요.', ta_wb_hidden: '학생이 정서웰빙 결과 공유에 동의하지 않았거나 아직 검사 기록이 없어요.',
   // 강사 콘솔
-  roster_title: '담당 학생', roster_search: '이름 검색', roster_all_teachers: '전체 강사', roster_watch_only: '개입 필요 학생만', roster_name: '이름', roster_goal: '목표', roster_tasks: '목표 완료', roster_status: '상태',
-  roster_empty: '아직 담당 학생이 없어요. [학생 등록]에서 학생을 등록하거나 연결 코드를 입력해 주세요.', roster_none_match: '조건에 맞는 학생이 없어요.',
+  roster_title: '담당 수강생', roster_search: '이름 검색', roster_all_teachers: '전체 강사', roster_watch_only: '개입 필요 학생만', roster_name: '이름', roster_goal: '목표', roster_tasks: '목표 완료', roster_status: '상태',
+  roster_empty: '아직 담당 수강생이 없어요. [수강생 등록]에서 수강생을 등록하거나 연결 코드를 입력해 주세요.', roster_none_match: '조건에 맞는 수강생이 없어요.',
   flag_idle: '3일 이상 활동 없음', flag_validity: '검사 응답 확인 필요', flag_wellbeing: '정서웰빙 면담 권장', flag_dday: 'D-{n} 임박',
   ws_btn: '주간 마감 요약 복사', ws_head: '📋 주간 마감 요약 ({date}) — 학생 {n}명 · 정상 {ok}명 · 개입 필요 {w}명', ws_avg: '평균 주간 학습 {min}분 · 평균 출석 {ci}회', ws_watch: '개입 필요: {names}', ws_copied: '요약을 복사했어요.', ws_copy_manual: '자동 복사가 안 되면 위 내용을 직접 복사해 주세요.',
-  reg_title: '학생 등록', reg_desc: '학생 계정을 대신 만들고 검사·계획·성적을 입력할 수 있어요.', reg_name: '학생 이름', reg_school: '학교/학년 (선택)', reg_note: '메모 (선택)', svc_study: '학습관리 이용', svc_career: '진로컨설팅 이용',
-  reg_consent_note: '학생(또는 보호자)에게 학습 정보 수집·이용에 대한 동의를 받은 뒤 등록해 주세요. 만 14세 미만은 법정대리인 동의가 필요해요.', reg_btn: '학생 등록', reg_need_name: '이름을 입력해 주세요.', reg_done: '{name} 학생을 등록했어요.', reg_code: '활성화 코드',
+  reg_title: '수강생 등록', reg_desc: '수강생 계정을 대신 만들고 검사·계획·성적을 입력할 수 있어요.', reg_name: '학생 이름', reg_school: '학교/학년 (선택)', reg_note: '메모 (선택)', svc_study: '학습관리 이용', svc_career: '진로컨설팅 이용',
+  reg_consent_note: '학생(또는 보호자)에게 학습 정보 수집·이용에 대한 동의를 받은 뒤 등록해 주세요. 만 14세 미만은 법정대리인 동의가 필요해요.', reg_btn: '수강생 등록', reg_need_name: '이름을 입력해 주세요.', reg_done: '{name} 수강생을 등록했어요.', reg_code: '활성화 코드',
   reg_code_help: '학생이 직접 로그인하려면 로그인 화면의 "학생 계정 활성화"에 이 코드를 입력하도록 안내해 주세요. 보호자도 이 코드로 연결할 수 있어요.',
   reset_title: '비밀번호 재설정', reset_desc: '비밀번호를 잊었다면 담당 강사나 관리자에게 재설정 코드를 받아 새 비밀번호를 정해요. 코드는 24시간 동안, 한 번만 쓸 수 있어요.', reset_code_ph: '재설정 코드', reset_btn: '비밀번호 바꾸기',
   reset_issue: '비밀번호 재설정 코드 발급', reset_issued: '{name}님의 재설정 코드: {code} (24시간 유효, 1회용) — 본인에게 직접 전달해 주세요.', acct_find_title: '계정 찾기 · 재설정 코드', acct_find_ph: '이름 또는 이메일 (2자 이상)', acct_find_btn: '검색', acct_none: '검색 결과가 없어요.',
@@ -189,8 +189,8 @@ Object.assign(UI.ko, {
   dgr_change: '이전 진단 대비 변화', dgr_pick: '회차 보기 (총 {n}회):', dgr_first: '초기', dgr_n: '제{n}차', dgr_latest: '(최신)',
   aid_title: 'AI 상세 해석', aid_help: '이 검사 결과를 AI가 더 자세히 풀어 줘요. (기본 해석은 위에 이미 있어요.)', aid_btn: 'AI로 자세히 보기', aid_redo: '다시 해석', aid_strengths: '강점', aid_cautions: '주의할 점', aid_tips: '이렇게 해 보세요',
   today_title: '오늘 살펴볼 학생', tile_dday: 'D-day 임박',
-  bm_title: '선택한 학생에게 메시지 보내기', bm_help: '위 표에서 체크한 학생 {n}명에게 같은 메시지를 보내요. (공지, 숙제 안내 등)', bm_send: '메시지 보내기', bm_need: '학생을 선택하고 메시지를 입력해 주세요.', bm_done: '{ok}/{n}명에게 보냈어요.',
-  qs_title: '처음 시작하기', qs_help: '아래 순서대로 하면 바로 운영을 시작할 수 있어요.', qs1: '기관 이름·연락처 입력 (계정 탭)', qs2: '강사 계정 만들기 (강사 관리)', qs3: '학생 등록 (한 명씩 또는 일괄)', qs4: '학생 열어서 검사·목표·시간표 입력하고, 학부모 링크 보내기', qs_go: '이동',
+  bm_title: '선택한 학생에게 메시지 보내기', bm_help: '위 표에서 체크한 수강생 {n}명에게 같은 메시지를 보내요. (공지, 숙제 안내 등)', bm_send: '메시지 보내기', bm_need: '학생을 선택하고 메시지를 입력해 주세요.', bm_done: '{ok}/{n}명에게 보냈어요.',
+  qs_title: '처음 시작하기', qs_help: '아래 순서대로 하면 바로 운영을 시작할 수 있어요.', qs1: '기관 이름·연락처 입력 (계정 탭)', qs2: '강사 계정 만들기 (강사 관리)', qs3: '수강생 등록 (한 명씩 또는 일괄)', qs4: '수강생을 열어 검사·목표·시간표를 입력하고, 학부모 링크 보내기', qs_go: '이동',
   agree_label: '개인정보 수집·이용에 동의합니다', agree_link: '처리방침 보기', agree_need: '개인정보 수집·이용에 동의해 주세요.',
 });
 Object.assign(UI.vi, {
@@ -309,7 +309,7 @@ Object.assign(UI.vi, {
 Object.assign(UI.ko, {
   auth_tab_login: '로그인', auth_tab_signup: '회원가입', auth_tab_claim: '활성화 코드', auth_forgot: '비밀번호를 잊었어요', auth_staff_note: '강사·관리자 계정은 기관에서 만들어 드려요. 받은 이메일과 비밀번호로 로그인하세요.',
   land_tagline: '진로 탐색과 학습 관리를 한곳에서', land_b1: '6가지 종합검사로 나의 흥미·성향·역량을 알아봐요', land_b2: '목표와 시간표, 주간 계획으로 꾸준히 학습해요', land_b3: '선생님과 보호자가 진행 상황을 함께 확인해요',
-  land_claim_q: '선생님이 나를 등록해 주셨나요?', land_l_t: '학생·성인 학습자', land_l_d: '회원가입 후 검사를 하고 목표와 시간표를 관리해요. 초등학생부터 성인까지 눈높이에 맞게 보여 드려요.', land_s_t: '강사·학원·스터디카페', land_s_d: '학생 등록, 반·출결, 입퇴실, 상담 기록, 학부모 리포트를 관리해요. 계정은 기관 관리자가 만들어 줘요.',
+  land_claim_q: '선생님이 나를 등록해 주셨나요?', land_l_t: '학생·성인 학습자', land_l_d: '회원가입 후 검사를 하고 목표와 시간표를 관리해요. 초등학생부터 성인까지 눈높이에 맞게 보여 드려요.', land_s_t: '강사·학원·스터디카페', land_s_d: '수강생 등록, 반·출결, 입퇴실, 상담 기록, 학부모 리포트를 관리해요. 계정은 기관 관리자가 만들어 줘요.',
   land_p_t: '학부모', land_p_d: '선생님이 보내 준 링크를 열면 로그인 없이 자녀의 학습 리포트를 볼 수 있어요.', land_trial_t: '먼저 둘러보고 싶어요', land_trial_d: '가입 없이 체험해 볼 수 있어요. 입력한 내용은 이 기기에만 저장돼요.', land_trial: '가입 없이 체험하기',
 });
 Object.assign(UI.vi, {
@@ -337,7 +337,7 @@ Object.assign(UI.vi, {
 
 // 학생 대시보드(강사)·학생 전환
 Object.assign(UI.ko, {
-  tab_sdash: '대시보드', sd_title: '학생 한눈에 보기', sd_sub: '검사·학습·출석 상황을 한 화면에서 확인해요.', sd_switch: '학생 전환',
+  tab_sdash: '대시보드', sd_title: '학생 한눈에 보기', sd_sub: '검사·학습·출석 상황을 한 화면에서 확인해요.', sd_switch: '수강생 전환',
   sd_before: '검사 전 상태', sd_after: '분석 이후', sd_before_empty: '상담 문진이나 진단서를 작성하면 여기에 나와요.', sd_after_empty: '검사를 하면 분석 내용이 여기에 나와요.',
   sd_progress: '진도율', sd_sdl: '자기주도학습 {n}/5', sd_no_test: '검사 전', sd_week: '이번 주 체크인', sd_att_n: '기록 {n}건', sd_status: '상태', sd_reasons: '확인할 이유 {n}개', sd_no_reason: '특이사항 없음',
   sd_pace_ok: '목표 대비 순조로워요. 지금 페이스를 유지하면 돼요.', sd_pace_slow: '남은 기간에 비해 진도가 느려요. 이번 주 우선순위를 줄여 집중해 보세요.', sd_pace_over: '목표일이 지났어요. 결과를 확인하고 다음 목표를 정해 주세요.',
