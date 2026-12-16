@@ -19,9 +19,9 @@ body = html[start: html.index('<script src=', start)].strip()
 
 i18n = rd(PUB, 'i18n.js') + '\n' + rd(PUB, 'i18n2.js') + """
 Object.assign(UI.ko, { demo_view: '보기 전환', demo_landing: '★ 처음 화면(로그인·가입)', demo_learner: '학습자(나)', demo_teacher: '강사 화면(샘플)', demo_admin: '관리자 화면(샘플)', demo_guardian: '보호자 화면(샘플)',
-  preview_note: '미리보기 버전이에요. 처음 화면에서 학생·성인·한국어 3개 트랙을 골라 각각의 화면을 바로 체험할 수 있어요(위의 \"보기 전환\"에서는 강사·관리자·보호자 화면도 샘플 데이터로 볼 수 있고, 학생 등록·입력·메시지·상담일지·강사 관리도 동작하지만 저장되지 않아요). 로그인과 AI 기능은 설치 버전에서 쓸 수 있고, 학습자 화면에 입력한 내용은 이 브라우저에만 저장돼요.' });
+  preview_note: '미리보기 버전이에요. 처음 화면에서 학생·성인·한국어 3개 트랙 카드를 누르면 그 트랙의 샘플 화면으로 바로 들어가고, 왼쪽 메뉴의 강사·관리자·보호자 자리에서 그 화면들도 샘플 데이터로 볼 수 있어요. 학습자 등록·입력·메시지·상담일지·강사 관리도 동작하지만 저장되지 않으며, 로그인·회원가입과 AI 기능은 설치 버전에서 쓸 수 있어요.' });
 Object.assign(UI.vi, { demo_view: 'Chuyển chế độ xem', demo_landing: '★ Màn hình đầu (đăng nhập/đăng ký)', demo_learner: 'Học viên (tôi)', demo_teacher: 'Màn hình giáo viên (mẫu)', demo_admin: 'Màn hình quản trị (mẫu)', demo_guardian: 'Màn hình phụ huynh (mẫu)',
-  preview_note: 'Đây là bản xem thử. Ở màn hình đầu, chọn một trong ba lộ trình (học sinh, người lớn, tiếng Hàn) để trải nghiệm ngay từng màn hình (mục \"Chuyển chế độ xem\" còn cho xem màn hình giáo viên, quản trị viên, phụ huynh với dữ liệu mẫu; đăng ký, nhập liệu, tin nhắn, nhật ký tư vấn, quản lý giáo viên đều hoạt động nhưng không được lưu). Đăng nhập và AI có trong bản cài đặt; dữ liệu nhập ở màn hình học viên chỉ lưu trong trình duyệt này.' });
+  preview_note: 'Đây là bản xem thử. Ở màn hình đầu, bấm vào thẻ lộ trình (học sinh, người lớn, tiếng Hàn) để mở ngay màn hình mẫu của lộ trình đó; ở menu bên trái, mục giáo viên/quản trị viên/phụ huynh cũng mở màn hình mẫu với dữ liệu mẫu. Đăng ký học viên, nhập liệu, tin nhắn, nhật ký tư vấn và quản lý giáo viên đều hoạt động nhưng không được lưu; đăng nhập, đăng ký và AI có trong bản cài đặt.' });
 """
 app = rd(PUB, 'app.js')
 app = rep(app, 'const PREVIEW = false;', 'const PREVIEW = true;')

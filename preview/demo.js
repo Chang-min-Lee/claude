@@ -1,4 +1,4 @@
-// 미리보기 전용 데모: 서버 없이 강사·관리자·보호자 화면을 샘플 데이터로 체험한다. (실제 서버 API와 같은 모양의 응답을 메모리에서 만든다)
+// 미리보기 전용 데모: 서버 없이 강사·관리자·보호자 화면을 샘플 데이터로 보여 준다. (실제 서버 API와 같은 모양의 응답을 메모리에서 만든다)
 const DEMO_CATS = { holland: 'RIASEC'.split(''), bigfive: 'OCEAN'.split(''), workvalues: ['growth', 'stability', 'reward', 'autonomy', 'recognition', 'fun'], aptitude: ['lang', 'math', 'spatial', 'social', 'logic', 'creative'], sdl: ['plan', 'monitor', 'goal', 'persist'], wellbeing: ['stable', 'energy', 'relation', 'stress'] };
 const dAgo = (n) => { const d = new Date(); d.setDate(d.getDate() - n); return dk(d); };
 const dAhead = (n) => dAgo(-n);
@@ -174,15 +174,15 @@ function demoApi(path, { method = 'GET', body } = {}) {
   return undefined;
 }
 
-// 미리보기: 학생 / 성인 / 한국어 트랙을 바로 체험한다. 서버 없이 이 브라우저 상태에만 샘플을 채운다.
+// 미리보기: 학생 / 성인 / 한국어 트랙의 샘플 화면을 바로 연다. 서버 없이 이 브라우저 상태에만 샘플을 채운다.
 function demoTrack(track) {
   flush();
   const tr = TRACK_IDS.includes(track) ? track : 'student';
   const stu = tr === 'student', kor = tr === 'korean';
-  state.user = null; state.token = null; state.viewAs = null; state.ro = false; state.trial = false; state.authMode = 'login';
+  state.user = null; state.token = null; state.viewAs = null; state.ro = false; state.authMode = 'login';
   dirty.clear(); loadData({});
   state.enterTrack = tr;
-  state.profile = { name: L('체험 학습자', 'Học viên mẫu'), track: tr, group: stu ? 'high' : 'adult', grade: stu ? 'm2' : '', services: { study: true, career: true }, school: stu ? L('한빛중학교', 'THCS Hanbit') : '', note: '', teacherNote: '' };
+  state.profile = { name: L('샘플 학습자', 'Học viên mẫu'), track: tr, group: stu ? 'high' : 'adult', grade: stu ? 'm2' : '', services: { study: true, career: true }, school: stu ? L('한빛중학교', 'THCS Hanbit') : '', note: '', teacherNote: '' };
   state.log = demoLog([35, 25, 45, 0, 30, 20, 40]);
   state.checkins = [0, 1, 3].map((n) => ({ date: dAgo(n), time: '19:20' }));
   state.goal = kor
@@ -218,7 +218,7 @@ function demoTrack(track) {
 // 데모 역할 전환 (학습자 = 실제 로컬 데이터, 나머지 = 샘플 데이터)
 function demoSwitch(role) {
   flush();
-  if (role === 'landing') { state.user = null; state.token = null; state.viewAs = null; state.ro = false; state.trial = false; state.authMode = 'login'; state.tab = 'home'; clearLocal(); }
+  if (role === 'landing') { state.user = null; state.token = null; state.viewAs = null; state.ro = false; state.authMode = 'login'; state.tab = 'home'; state.enterTrack = null; clearLocal(); }
   else if (role === 'learner') { state.user = null; state.token = null; state.viewAs = null; state.ro = false; state.enterTrack = state.enterTrack || (state.profile?.track || 'student'); SYNC.forEach((k) => { state[k] = normalize(k, store.get(k, null)); }); state.tab = 'home'; }
   else {
     state.viewAs = null; state.ro = false; loadData({}); state.token = 'demo';

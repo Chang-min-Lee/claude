@@ -310,16 +310,16 @@ Object.assign(UI.ko, {
   auth_tab_login: '로그인', auth_tab_signup: '회원가입', auth_tab_claim: '활성화 코드', auth_forgot: '비밀번호를 잊었어요', auth_staff_note: '강사·관리자 계정은 기관에서 만들어 드려요. 받은 이메일과 비밀번호로 로그인하세요.',
   land_tagline: '진로 탐색과 학습 관리를 한곳에서', land_b1: '6가지 종합검사로 나의 흥미·성향·역량을 알아봐요', land_b2: '목표와 시간표, 주간 계획으로 꾸준히 학습해요', land_b3: '선생님과 보호자가 진행 상황을 함께 확인해요',
   land_claim_q: '선생님이 나를 등록해 주셨나요?', land_l_t: '학생·성인 학습자', land_l_d: '회원가입 후 검사를 하고 목표와 시간표를 관리해요. 초등학생부터 성인까지 눈높이에 맞게 보여 드려요.', land_s_t: '강사·학원·스터디카페', land_s_d: '수강생 등록, 반·출결, 입퇴실, 상담 기록, 학부모 리포트를 관리해요. 계정은 기관 관리자가 만들어 줘요.',
-  land_p_t: '학부모', land_p_d: '선생님이 보내 준 링크를 열면 로그인 없이 자녀의 학습 리포트를 볼 수 있어요.', land_trial_t: '먼저 둘러보고 싶어요', land_trial_d: '가입 없이 체험해 볼 수 있어요. 입력한 내용은 이 기기에만 저장돼요.', land_trial: '가입 없이 체험하기',
+  land_p_t: '학부모', land_p_d: '선생님이 보내 준 링크를 열면 로그인 없이 자녀의 학습 리포트를 볼 수 있어요.',
 });
 Object.assign(UI.vi, {
   auth_tab_login: 'Đăng nhập', auth_tab_signup: 'Đăng ký', auth_tab_claim: 'Mã kích hoạt', auth_forgot: 'Quên mật khẩu', auth_staff_note: 'Tài khoản giáo viên/quản trị viên do đơn vị tạo. Hãy đăng nhập bằng email và mật khẩu đã nhận.',
   land_tagline: 'Hướng nghiệp và quản lý học tập ở một nơi', land_b1: 'Khám phá sở thích, tính cách, năng lực qua 6 bài kiểm tra tổng hợp', land_b2: 'Học đều đặn với mục tiêu, thời khóa biểu và kế hoạch tuần', land_b3: 'Giáo viên và phụ huynh cùng theo dõi tiến độ',
   land_claim_q: 'Giáo viên đã đăng ký cho bạn?', land_l_t: 'Học viên · Người lớn', land_l_d: 'Đăng ký rồi làm bài kiểm tra, quản lý mục tiêu và thời khóa biểu. Nội dung phù hợp từ tiểu học đến người lớn.', land_s_t: 'Giáo viên · Trung tâm · Quán học tập', land_s_d: 'Quản lý đăng ký học viên, lớp và điểm danh, vào/ra, ghi chép tư vấn, báo cáo phụ huynh. Tài khoản do quản trị viên đơn vị tạo.',
-  land_p_t: 'Phụ huynh', land_p_d: 'Mở liên kết giáo viên gửi để xem báo cáo học tập của con mà không cần đăng nhập.', land_trial_t: 'Tôi muốn xem thử trước', land_trial_d: 'Dùng thử không cần đăng ký. Nội dung nhập chỉ lưu trên thiết bị này.', land_trial: 'Dùng thử không đăng ký',
+  land_p_t: 'Phụ huynh', land_p_d: 'Mở liên kết giáo viên gửi để xem báo cáo học tập của con mà không cần đăng nhập.',
 });
-Object.assign(UI.ko, { land_preview_t: '미리보기 안내', land_preview_hint: '이 화면은 실제 서비스의 첫 화면이에요. 위쪽 "보기 전환"에서 강사·관리자·보호자 화면을 체험할 수 있어요. 로그인·회원가입 화면은 모양만 볼 수 있고 실제로 가입되지는 않아요.', land_preview_no: '미리보기에서는 실제로 가입·로그인되지 않아요. 위쪽 "보기 전환"으로 체험해 보세요.' });
-Object.assign(UI.vi, { land_preview_t: 'Hướng dẫn xem thử', land_preview_hint: 'Đây là màn hình đầu tiên của dịch vụ thực tế. Ở phần "Chuyển chế độ xem" phía trên bạn có thể trải nghiệm màn hình giáo viên, quản trị viên, phụ huynh. Màn hình đăng nhập/đăng ký chỉ để xem giao diện, không tạo tài khoản thật.', land_preview_no: 'Bản xem thử không đăng ký/đăng nhập thật. Hãy dùng "Chuyển chế độ xem" phía trên.' });
+Object.assign(UI.ko, { land_preview_t: '미리보기 안내', land_preview_hint: '이 화면은 실제 서비스의 첫 화면이에요. 왼쪽 메뉴의 강사·관리자·보호자 자리에서 그 화면들을 샘플 데이터로 볼 수 있어요. 로그인·회원가입 화면은 모양만 볼 수 있고 실제로 가입되지는 않아요.', land_preview_no: '미리보기에서는 실제로 가입·로그인되지 않아요. 왼쪽 메뉴에서 트랙을 고르면 샘플 화면을 볼 수 있어요.' });
+Object.assign(UI.vi, { land_preview_t: 'Hướng dẫn xem thử', land_preview_hint: 'Đây là màn hình đầu tiên của dịch vụ thực tế. Ở menu bên trái, mục giáo viên/quản trị viên/phụ huynh mở các màn hình đó với dữ liệu mẫu. Màn hình đăng nhập/đăng ký chỉ để xem giao diện, không tạo tài khoản thật.', land_preview_no: 'Bản xem thử không đăng ký/đăng nhập thật. Hãy chọn một lộ trình ở menu bên trái để xem màn hình mẫu.' });
 
 // 입구별 로그인
 Object.assign(UI.ko, {
@@ -416,8 +416,8 @@ Object.assign(UI.ko, { per_extend_lbl: "종료일 연장:" }); Object.assign(UI.
 Object.assign(UI.ko, { gt_label: "목표 유형", gt_name: "목표 이름" }); Object.assign(UI.vi, { gt_label: "Loại mục tiêu", gt_name: "Tên mục tiêu" });
 Object.assign(UI.ko, { lbl_email: "이메일", lbl_pw: "비밀번호" }); Object.assign(UI.vi, { lbl_email: "Email", lbl_pw: "Mật khẩu" });
 
-Object.assign(UI.ko, { side_login: '로그인', side_new: '처음이신가요?', side_trial: '가입 없이 체험', land_hint: '왼쪽 메뉴에서 나에게 맞는 입구를 골라 로그인하세요.' });
-Object.assign(UI.vi, { side_login: 'Đăng nhập', side_new: 'Lần đầu sử dụng?', side_trial: 'Dùng thử không cần đăng ký', land_hint: 'Chọn lối vào phù hợp ở menu bên trái để đăng nhập.' });
+Object.assign(UI.ko, { side_login: '로그인', side_new: '처음이신가요?', land_hint: '왼쪽 메뉴에서 나에게 맞는 입구를 골라 로그인하세요.' });
+Object.assign(UI.vi, { side_login: 'Đăng nhập', side_new: 'Lần đầu sử dụng?', land_hint: 'Chọn lối vào phù hợp ở menu bên trái để đăng nhập.' });
 
 // ---- 계통 진단고사 (초1~고3 국·영·수 + 선택 과학·사회) ----
 Object.assign(UI.ko, {

@@ -1,5 +1,5 @@
 // 한국어 레벨테스트 화면: ①안내·시작 ②적응형 응시(레벨 블록) ③판정 리포트(등급·강약점·추천 반·로드맵)
-// 채점·판정은 서버(/api/klt/*)가 한다. 로그인 전(체험)·미리보기에서는 브라우저에서 같은 엔진(public/klt-engine.js)으로 계산한다.
+// 채점·판정은 서버(/api/klt/*)가 한다. 미리보기에서는 브라우저에서 같은 엔진(public/klt-engine.js)으로 계산한다.
 let kl = { mode: 'home', session: null, question: null, feedback: null, decided: null, trail: [], records: [], local: false, msg: '', result: null, detail: null };
 
 const KCUR = () => KLT_DATA.curriculum;
@@ -54,7 +54,7 @@ function kltWeakLine(rec) {
 // ---------- 응시 ----------
 async function kltBegin() {
   kl.records = []; kl.trail = []; kl.feedback = null; kl.decided = null; kl.question = null; kl.msg = ''; kl.result = null; kl.detail = null;
-  if (kltLocalMode()) { // 체험·미리보기: 브라우저에서 같은 엔진으로 계산
+  if (kltLocalMode()) { // 미리보기: 브라우저에서 같은 엔진으로 계산
     kl.local = true;
     const out = KltEngine.start({ curriculum: KCUR(), bank: KLT_DATA.bank, variant: Math.random() < 0.5 ? 0 : 1 });
     kl.state = out.state;

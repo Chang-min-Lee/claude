@@ -1,5 +1,5 @@
 // 계통 진단고사 화면: ①학년·과목 선택 ②적응형 응시(실시간 추적) ③자동 진단 리포트
-// 채점·판정은 서버(/api/diag/*)가 한다. 로그인 전(체험)에는 브라우저에서 같은 엔진(public/diag-engine.js)으로 계산한다.
+// 채점·판정은 서버(/api/diag/*)가 한다. 미리보기에서는 브라우저에서 같은 엔진(public/diag-engine.js)으로 계산한다.
 let ex = { mode: 'home', grade: '', picks: { kor: true, eng: true, math: true, sci: false, soc: false }, queue: [], at: 0, session: null, question: null, feedback: null, trail: [], records: [], local: false, detail: null, msg: '' };
 
 const DIAG_CUR = () => DIAG_DATA.curriculum;
@@ -7,7 +7,7 @@ const dnode = (id) => DIAG_CUR().node(id);
 const dGrade = (g) => DIAG_CUR().gradeLabel(g);
 const dSubj = (s) => DIAG_CUR().subjects[s] || { label: s, strands: {} };
 const dStrand = (s, st) => (dSubj(s).strands || {})[st] || st;
-const examHistory = () => (Array.isArray(state.exam) ? state.exam : []).filter((r) => r && r.subject); // 서버·체험 모드 모두에서 빈 항목은 무시
+const examHistory = () => (Array.isArray(state.exam) ? state.exam : []).filter((r) => r && r.subject); // 서버·미리보기 모두에서 빈 항목은 무시
 const examLatest = (s) => examHistory().filter((r) => r.subject === s).slice(-1)[0] || null;
 const examLearnerId = () => (state.viewAs ? state.viewAs.id : undefined);
 const examGapText = (id) => { const n = id ? dnode(id) : null; return n ? `${dGrade(n.grade)} ${n.unit}` : ''; }; // 단원 id → '초5 약분과 통분'

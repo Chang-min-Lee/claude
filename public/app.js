@@ -7,13 +7,14 @@ const levelLabel = (g) => t('lv_' + g);
 // 학생: 초1~고3 교과 진단고사·학년·반·학부모 리포트.
 // 성인: 학습 목표·목표 일정·주당 목표 시간·학습 계획·공부 시간 기록·스터디카페 좌석·출결/상담.
 // 한국어: 레벨테스트(Level 0~TOPIK 6급)·학습 목적·목표 급수·영역별 로드맵.
-// 계정은 서버(user.track), 로그인 전 체험은 프로필(profile.track)에 남긴다. 값이 없으면 학생
+// 계정은 서버(user.track), 미리보기의 샘플 학습자는 프로필(profile.track)에 담는다. 값이 없으면 학생
 // 역호환: 트랙 정보가 없는 옛 계정은 나이 구분(group)으로 추정한다.
 const TRACK_IDS = ['student', 'adult', 'korean'];
 const TRACK_LABEL = { student: 'track_student', adult: 'track_adult', korean: 'track_korean' };
 const TRACK_DESC = { student: 'track_student_desc', adult: 'track_adult_desc', korean: 'track_korean_desc' };
 const TRACK_ICON = { student: 'exam', adult: 'plan', korean: 'klt' };
-const TRACK_TRIAL = { student: 'track_trial_student', adult: 'track_trial_adult', korean: 'track_trial_korean' };
+// 트랙 카드의 버튼 문구: 실제 앱은 그 트랙이 선택된 회원가입으로, 미리보기는 샘플 화면으로 이어진다
+const trackCta = () => (PREVIEW ? t('track_sample') : t('track_start'));
 const ROSTER_TRACK = { student: 'roster_track_student', adult: 'roster_track_adult', korean: 'roster_track_korean' };
 const KOREAN_PURPOSES = ['topik', 'study', 'work', 'daily', 'other']; // 한국어 트랙 학습 목적
 const PURPOSE_LABEL = { topik: 'ap_topik', study: 'ap_study', work: 'ap_work', daily: 'ap_daily', other: 'ap_other' };
@@ -236,6 +237,8 @@ function tabsNow() {
   if (role === 'teacher' || role === 'admin') return STAFF_TABS.filter((k) => (k !== 'staff' || role === 'admin') && (k !== 'cafe' || cafeOn()));
   return LEARNER_TABS.filter(tabOk);
 }
+// 미리보기에서 샘플 화면을 보고 있는가: 로그인한 사람이 있거나, 트랙 카드로 연 샘플 학습자(profile)가 있는 상태
+const inPreviewSession = () => PREVIEW && !!(state.user || state.profile);
 const RENDERERS = () => ({ sdash: renderSdash, cafe: renderCafe, classes: renderClasses, data: renderAnalytics, career: renderCareer, home: renderHome, input: renderInput, tests: renderTests, exam: renderExam, klt: renderKlt, messages: renderMessages, counsel: renderCounsel, study: renderStudy, plan: renderPlan, report: renderReport, quiz: renderQuiz, coach: renderCoach, account: renderAccount, dash: renderDash, roster: renderRoster, register: renderRegister, staff: renderStaffMgmt });
 function render() {
   const app = $('#app');
@@ -248,12 +251,12 @@ function render() {
   $('#nav').hidden = false;
   if (onboarding) guestNav();
   else {
-    $('#nav').innerHTML = tabs.map((k) => { const n = tabBadge(k); return `<button data-tab="${k}" class="${k === state.tab || (state.tab === 'register' && k === 'roster') ? 'on' : ''}">${icon(k)}<span>${t('tab_' + k)}</span>${n ? `<b class="dot">${n}</b>` : ''}</button>`; }).join('') + (PREVIEW && state.user ? `<button data-home="1">${icon('home')}<span>${t('btn_back').replace(/^←\s*/, '')}</span></button>` : '');
+    $('#nav').innerHTML = tabs.map((k) => { const n = tabBadge(k); return `<button data-tab="${k}" class="${k === state.tab || (state.tab === 'register' && k === 'roster') ? 'on' : ''}">${icon(k)}<span>${t('tab_' + k)}</span>${n ? `<b class="dot">${n}</b>` : ''}</button>`; }).join('') + (inPreviewSession() ? `<button data-home="1">${icon('home')}<span>${t('btn_back').replace(/^←\s*/, '')}</span></button>` : '');
     $('#nav').querySelectorAll('[data-tab]').forEach((b) => (b.onclick = () => { state.tab = b.dataset.tab; if (typeof roster !== 'undefined' && ['roster', 'classes', 'cafe'].includes(state.tab)) roster.loaded = false; if (typeof an !== 'undefined' && state.tab === 'data') an.data = null; render(); scrollTo(0, 0); }));
     const hb = $('#nav').querySelector('[data-home]'); if (hb) hb.onclick = () => demoSwitch('landing');
   }
   sideUser();
-  if (onboarding) { state.tab === 'account' ? renderAccount(app) : state.trial ? renderOnboarding(app) : renderLanding(app); app.insertAdjacentHTML('beforeend', legalFooter()); app.insertAdjacentHTML('afterbegin', betaBanner()); if ($('#betaclose')) $('#betaclose').onclick = () => { betaHidden = true; render(); }; return; }
+  if (onboarding) { state.tab === 'account' ? renderAccount(app) : renderLanding(app); app.insertAdjacentHTML('beforeend', legalFooter()); app.insertAdjacentHTML('afterbegin', betaBanner()); if ($('#betaclose')) $('#betaclose').onclick = () => { betaHidden = true; render(); }; return; }
   (RENDERERS()[state.tab] || renderHome)(app);
   app.insertAdjacentHTML('beforeend', legalFooter());
   app.insertAdjacentHTML('afterbegin', betaBanner()); if ($('#betaclose')) $('#betaclose').onclick = () => { betaHidden = true; render(); };
@@ -271,29 +274,27 @@ function render() {
 const ENTRY_IC = { learner: 'study', guardian: 'dash', teacher: 'roster', admin: 'staff' };
 function enterAs(entry, mode) {
   state.entry = entry;
-  if (PREVIEW && mode === 'login') { state.trial = entry === 'learner'; return demoSwitch(entry); } // 미리보기: 로그인 버튼이 곧바로 샘플 화면으로 들어간다
-  state.trial = false; state.authMode = mode; state.tab = 'account'; render(); scrollTo(0, 0);
+  if (PREVIEW && mode === 'login') return entry === 'learner' ? demoTrack(state.enterTrack || 'student') : demoSwitch(entry); // 미리보기: 로그인 버튼이 곧바로 샘플 화면으로 들어간다
+  state.authMode = mode; state.tab = 'account'; render(); scrollTo(0, 0);
 }
-// 학습 트랙을 고른다(체험·가입·온보딩 공통). PREVIEW 에서는 해당 트랙 샘플 화면으로 바로 들어간다.
+// 학습 트랙을 고른다(가입·미리보기 공통). 실제 앱은 고른 트랙이 선택된 회원가입 화면으로, PREVIEW 는 그 트랙의 샘플 화면으로 간다.
 function chooseTrack(track) {
-  state.enterTrack = track;
-  if (PREVIEW) return demoTrack(track);
-  state.trial = true; state.tab = 'home'; state.authMode = 'login'; render(); scrollTo(0, 0);
+  state.enterTrack = TRACK_IDS.includes(track) ? track : 'student';
+  if (PREVIEW) return demoTrack(state.enterTrack);
+  state.entry = 'learner'; state.authMode = 'signup'; state.tab = 'account'; render(); scrollTo(0, 0);
 }
 function guestNav() {
-  const on = (k, m) => state.tab === 'account' && !state.trial && (state.entry || 'learner') === k && (state.authMode || 'login') === m ? 'on' : '';
+  const on = (k, m) => state.tab === 'account' && (state.entry || 'learner') === k && (state.authMode || 'login') === m ? 'on' : '';
   const nav = $('#nav');
   nav.innerHTML = `<div class="navlabel">${t('track_choose')}</div>
-    ${TRACK_IDS.map((tr) => `<button data-track="${tr}" class="${(state.enterTrack || 'student') === tr && state.trial ? 'on' : ''}">${icon(TRACK_ICON[tr] || 'exam')}<span>${trackLabel(tr)}</span></button>`).join('')}
+    ${TRACK_IDS.map((tr) => `<button data-track="${tr}" class="${state.tab === 'account' && (state.enterTrack || 'student') === tr ? 'on' : ''}">${icon(TRACK_ICON[tr] || 'exam')}<span>${trackLabel(tr)}</span></button>`).join('')}
     <div class="navlabel">${t('side_login')}</div>
     ${['learner', 'guardian', 'teacher', 'admin'].map((k) => `<button data-en="${k}:login" class="${on(k, 'login')}">${icon(ENTRY_IC[k])}<span>${t('ent_' + k)}</span></button>`).join('')}
     <div class="navlabel">${t('side_new')}</div>
     <button data-en="learner:signup" class="${on('learner', 'signup')}">${icon('register')}<span>${t('auth_tab_signup')}</span></button>
-    <button data-en="learner:claim" class="${on('learner', 'claim')}">${icon('input')}<span>${t('auth_tab_claim')}</span></button>
-    <button data-trial="1" class="${state.trial ? 'on' : ''}">${icon('home')}<span>${t('side_trial')}</span></button>`;
+    <button data-en="learner:claim" class="${on('learner', 'claim')}">${icon('input')}<span>${t('auth_tab_claim')}</span></button>`;
   nav.querySelectorAll('[data-en]').forEach((b) => { const [e, m] = b.dataset.en.split(':'); b.onclick = () => enterAs(e, m); });
   nav.querySelectorAll('[data-track]').forEach((b) => (b.onclick = () => chooseTrack(b.dataset.track)));
-  nav.querySelector('[data-trial]').onclick = () => { state.trial = true; state.tab = 'home'; if (!state.profile) state.enterTrack = state.enterTrack || 'student'; render(); scrollTo(0, 0); };
 }
 // 로그인한 사람: 사이드바 아래에 이름·역할·로그아웃
 async function doLogout() {
@@ -312,7 +313,7 @@ function renderLanding(app) {
   const who = [['learner', 'land_l_t', 'land_l_d'], ['teacher', 'land_s_t', 'land_s_d'], ['guardian', 'land_p_t', 'land_p_d']];
   app.innerHTML = `<div class="landing"><h1>${esc(orgName())}</h1><p class="lead">${t('land_tagline')}</p>
     <h2 class="trackq">${t('track_choose')}</h2>
-    <div class="trackpick">${TRACK_IDS.map((tr) => `<button class="trackcard ${tr}" data-track="${tr}"><span class="ei">${icon(TRACK_ICON[tr] || 'exam')}</span><b>${trackLabel(tr)}</b><small>${t(TRACK_DESC[tr])}</small><span class="go">${t(TRACK_TRIAL[tr])} →</span></button>`).join('')}</div>
+    <div class="trackpick">${TRACK_IDS.map((tr) => `<button class="trackcard ${tr}" data-track="${tr}"><span class="ei">${icon(TRACK_ICON[tr] || 'exam')}</span><b>${trackLabel(tr)}</b><small>${t(TRACK_DESC[tr])}</small><span class="go">${trackCta()} →</span></button>`).join('')}</div>
     <ul class="lpoints">${[1, 2, 3].map((i) => `<li><span class="n">${i}</span>${t('land_b' + i)}</li>`).join('')}</ul>
     <div class="lwho">${who.map(([k, ti, d]) => `<div class="lcard"><span class="ei">${icon(ENTRY_IC[k])}</span><b>${t(ti)}</b><small>${t(d)}</small></div>`).join('')}</div>
     <p class="lhint">${t('land_hint')}</p></div>`;
@@ -321,50 +322,12 @@ function renderLanding(app) {
 // 제목(로고)을 누르면 홈으로: 로그아웃 상태는 시작 화면, 로그인 상태는 각자의 첫 화면
 function goHome() {
   if (state.viewAs) { closeStudent(); return; }
-  if (PREVIEW && state.user) { demoSwitch('landing'); return; }
+  if (inPreviewSession()) { demoSwitch('landing'); return; }
   state.authMode = 'login';
-  if (!state.user && !state.profile) { state.trial = false; state.tab = 'home'; }
+  if (!state.user && !state.profile) state.tab = 'home';
   else state.tab = tabsNow()[0] || 'home';
   render(); scrollTo(0, 0);
 }
-function renderOnboarding(app) {
-  const tr = TRACK_IDS.includes(state.enterTrack) ? state.enterTrack : (TRACK_IDS.includes(state.profile?.track) ? state.profile.track : (isAdult() ? 'adult' : 'student'));
-  const lg = learnerGoal();
-  const fields = tr === 'student'
-    ? `<label>${t('onb_iam')}<select id="group">${['elementary', 'middle', 'high', 'college'].map((k) => `<option value="${k}" ${k === (state.profile?.group && state.profile.group !== 'adult' ? state.profile.group : 'high') ? 'selected' : ''}>${groupLabel(k)}</option>`).join('')}</select></label><br><br>
-       <label>${t('onb_grade')}<select id="grade"><option value="">${t('none')}</option>${GRADES_12.map((g) => `<option value="${g}" ${g === state.profile?.grade ? 'selected' : ''}>${gradeName(g)}</option>`).join('')}</select></label><br><br>`
-    : tr === 'korean'
-      ? `<label>${t('onb_purpose')}<select id="purpose">${KOREAN_PURPOSES.map((p) => `<option value="${p}" ${p === koreanGoal().purpose ? 'selected' : ''}>${purposeLabel(p)}</option>`).join('')}</select></label><br><br>
-         <label>${t('onb_target')}<select id="target">${adultLevels().map((L) => `<option value="${L.id}" ${L.id === koreanGoal().targetLevel ? 'selected' : ''}>${L.label}${lang === 'vi' ? ' · ' + L.vi : ''}</option>`).join('')}</select></label><br><br>`
-      : `<label>${t('onb_focus')}<select id="focus">${ADULT_FOCUS.map((f) => `<option value="${f}" ${f === lg.focus ? 'selected' : ''}>${focusLabel(f)}</option>`).join('')}</select></label><br><br>
-         <label>${t('onb_goal')}<input type="text" id="goal" maxlength="60" placeholder="${t('goal_label_ph')}" value="${esc(state.goal?.label || '')}"></label><br><br>
-         <label>${t('onb_goal_date')}<input type="date" id="goald" value="${esc(state.goal?.date || '')}"></label><br><br>
-         <label>${t('onb_hours')}<input type="number" id="hours" min="1" max="40" value="${lg.weeklyHours || 5}"> <span class="sub">${t('ad_hours_unit')}</span></label><br><br>`;
-  app.innerHTML = `${PREVIEW ? '' : `<button id="backland">${t('btn_back')}</button>`}<div class="card"><h2>${t('onb_hello')}</h2>
-    <p class="sub">${t('onb_intro')}</p>
-    <label>${t('onb_name')}<input type="text" id="name" maxlength="20" placeholder="${t('onb_name_ph')}" value="${esc(state.profile?.name || '')}"></label><br><br>
-    <label>${t('onb_track')}<div class="chips">${TRACK_IDS.map((k) => `<button type="button" class="chipbtn ${k === tr ? 'on' : ''}" data-tr="${k}">${trackLabel(k)}</button>`).join('')}</div><p class="sub">${t(TRACK_DESC[tr])}</p></label><br>
-    ${fields}
-    <button class="primary" id="start">${t('onb_start')}</button>
-    <p class="sub">${t('onb_local_note')}</p>
-    ${PREVIEW ? '' : `<p>${t('onb_have_account')} <button id="tologin">${t('onb_login_signup')}</button></p>`}</div>`;
-  if (!PREVIEW) { $('#tologin').onclick = () => { state.tab = 'account'; state.authMode = 'login'; render(); }; $('#backland').onclick = () => { state.trial = false; render(); }; }
-  app.querySelectorAll('[data-tr]').forEach((b) => (b.onclick = () => { state.enterTrack = b.dataset.tr; render(); }));
-  $('#start').onclick = () => {
-    const name = $('#name').value.trim() || t('friend');
-    state.profile = { name, track: tr, group: tr === 'student' ? $('#group').value : 'adult', grade: tr === 'student' ? $('#grade').value : '', services: { study: true, career: true }, school: '', note: '', teacherNote: '' };
-    if (tr === 'korean') {
-      state.korean = { ...clone(DEFAULTS.korean), purpose: $('#purpose').value, targetLevel: $('#target').value, updatedAt: today() };
-      save('korean');
-    } else if (tr === 'adult') {
-      state.learner = { ...clone(DEFAULTS.learner), focus: $('#focus').value, weeklyHours: Math.min(40, Math.max(1, +$('#hours').value || 5)), updatedAt: today() };
-      state.goal = { ...state.goal, label: $('#goal').value.trim(), date: $('#goald').value || '' };
-      save('learner'); save('goal');
-    }
-    save('profile'); render();
-  };
-}
-
 // ---- 홈 ----
 // 계정 화면: 학습 트랙 확인·전환 (학생 / 성인 / 한국어). 학년·학부모 값은 지우지 않고 숨기기만 한다.
 function trackCard() {
@@ -778,7 +741,7 @@ function renderAccount(app) {
     ${allowedTabs.length > 1 ? `<div class="subnav">${tabsHtml}</div>` : ''}${forms[mode]}<p class="sub" id="amsg"></p>`;
   app.querySelectorAll('[data-am]').forEach((b) => (b.onclick = () => { state.authMode = b.dataset.am; render(); }));
   app.querySelectorAll('[data-st]').forEach((b) => (b.onclick = () => { state.enterTrack = b.dataset.st; render(); }));
-  if ($('#back')) $('#back').onclick = () => { state.tab = 'home'; state.trial = false; state.authMode = 'login'; render(); };
+  if ($('#back')) $('#back').onclick = () => { state.tab = 'home'; state.authMode = 'login'; render(); };
   const go = (path, body) => async () => {
     if (PREVIEW) { $('#amsg').textContent = t('land_preview_no'); return; } // 미리보기에서는 실제로 가입·로그인되지 않는다
     $('#amsg').textContent = t('processing');

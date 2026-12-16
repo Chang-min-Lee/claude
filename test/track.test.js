@@ -19,7 +19,7 @@ describe('트랙 규칙(lib/track.js)과 검증(sanitize.js)', () => {
     assert.equal(TRACK.trackOf({ track: 'adult' }), 'adult');
     assert.equal(TRACK.trackOf({ track: 'korean' }), 'korean');
     assert.equal(TRACK.trackOf({ track: 'nope' }), 'student');
-    assert.equal(TRACK.trackOf({ data: { profile: { track: 'korean' } } }), 'korean'); // 로그인 전 체험 값
+    assert.equal(TRACK.trackOf({ data: { profile: { track: 'korean' } } }), 'korean'); // 계정 이전(옛 저장·미리보기) 값
     assert.equal(TRACK.trackOf({ track: 'student', data: { profile: { track: 'korean' } } }), 'student'); // 계정 값이 우선
     assert.equal(TRACK.trackOfBody({ track: 'korean' }), 'korean');
     assert.equal(TRACK.trackOfBody({}), 'student');
@@ -291,11 +291,83 @@ describe('D1(Worker)·스키마·미리보기 정합성', () => {
     assert.ok(!/ALTER TABLE/i.test(sql), '기존 D1 테이블에 ALTER 를 하지 않는다');
   });
 
-  test('미리보기 HTML 에 학생·성인·한국어 3트랙 체험이 들어 있다', () => {
+  test('미리보기 HTML 에 학생·성인·한국어 3트랙 샘플 화면이 들어 있고, 가입 전 체험 문구·버튼은 없다', () => {
     const p = path.join(__dirname, '..', 'preview', 'preview.html');
     if (!fs.existsSync(p)) return; // 빌드 전에는 검사하지 않는다
     const html = fs.readFileSync(p, 'utf8');
-    for (const k of ['data-track', 'function demoTrack', 'renderHomeAdult', 'renderHomeKorean', 'ad_goal_title', 'adult_roadmap', 'roster_track_korean', 'track_korean', 'track_choose']) assert.ok(html.includes(k), 'preview: ' + k);
-    assert.ok(html.includes("korean: '한국어 트랙'") || html.includes('한국어 트랙 체험'), 'preview: 한국어 트랙 문구');
+    for (const k of ['data-track', 'function demoTrack', 'renderHomeAdult', 'renderHomeKorean', 'ad_goal_title', 'adult_roadmap', 'roster_track_korean', 'track_korean', 'track_choose', 'track_sample', '샘플 보기']) assert.ok(html.includes(k), 'preview: ' + k);
+    assert.ok(html.includes("korean: '한국어 트랙'"), 'preview: 한국어 트랙 문구');
+    for (const k of ['data-trial', 'side_trial', 'track_trial_', 'renderOnboarding', '가입 없이 체험']) assert.ok(!html.includes(k), 'preview 에 체험 흔적이 없어야 한다: ' + k);
+  });
+
+  test('가입 전 체험 없이, 트랙을 고르면 그 트랙이 선택된 회원가입 화면으로 간다', () => {
+    const src = fs.readFileSync(path.join(__dirname, '..', 'public', 'app.js'), 'utf8');
+    assert.ok(!/state\.trial/.test(src), '체험 상태(state.trial)가 남아 있지 않다');
+    assert.ok(!src.includes('data-trial'), '사이드바에 가입 없이 체험 버튼이 없다');
+    assert.ok(!src.includes('renderOnboarding'), '로그인 없는 로컬 체험 온보딩 화면이 없다');
+    const fn = src.slice(src.indexOf('function chooseTrack('), src.indexOf('function guestNav('));
+    assert.match(fn, /state\.enterTrack = TRACK_IDS\.includes\(track\)/, '고른 트랙을 기억한다');
+    assert.match(fn, /if \(PREVIEW\) return demoTrack\(/, '미리보기는 샘플 화면으로');
+    assert.match(fn, /state\.entry = 'learner'; state\.authMode = 'signup'; state\.tab = 'account';/, '실제 앱은 회원가입 직행');
+    // 시작 화면 트랙 카드 문구: 실제 앱 = 시작하기, 미리보기 = 샘플 보기
+    assert.match(src, /const trackCta = \(\) => \(PREVIEW \? t\('track_sample'\) : t\('track_start'\)\)/);
+    const i18n = fs.readFileSync(path.join(__dirname, '..', 'public', 'i18n.js'), 'utf8');
+    assert.ok(i18n.includes("track_start: '시작하기'") && i18n.includes("track_sample: '샘플 보기'"), '트랙 카드 문구');
+    assert.ok(!i18n.includes('track_trial_') && !i18n.includes('side_trial'), '체험 문구 키가 남아 있지 않다');
+  });
+});
+
+// ---------- 미리보기(PREVIEW) 샘플 화면·홈 복귀 ----------
+// jsdom 은 앱 의존성이 아니라 검증용 선택 모듈이다. 없으면 건너뛰고, 로컬에서는 JSDOM_PATH 로 경로를 준다.
+let JSDOM = null, VirtualConsole = null;
+for (const mod of ['jsdom', process.env.JSDOM_PATH]) { if (!mod) continue; try { ({ JSDOM, VirtualConsole } = require(mod)); break; } catch {} }
+
+describe('미리보기는 트랙 카드로 샘플 화면을 열고, 로고·홈 버튼으로 시작 화면에 돌아온다', () => {
+  const file = path.join(__dirname, '..', 'preview', 'preview.html');
+  const skip = !JSDOM ? 'jsdom 모듈 없음(로컬은 JSDOM_PATH 로 지정)' : !fs.existsSync(file) ? '미리보기 빌드 없음' : false;
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+  test('트랙 카드는 체험 버튼 없이 샘플 화면을 열고, 홈 버튼·로고로 체험 상태가 지워진 시작 화면에 돌아온다', { skip }, async () => {
+    const errs = [];
+    const vc = new VirtualConsole();
+    vc.on('jsdomError', (e) => { const m = String(e.message || e); if (/scrollTo|scrollBy|Not implemented/.test(m)) return; errs.push('jsdomError: ' + m); });
+    vc.on('error', (...a) => errs.push('console.error: ' + a.join(' ')));
+    const dom = new JSDOM(fs.readFileSync(file, 'utf8'), { runScripts: 'dangerously', pretendToBeVisual: true, url: 'https://preview.test/', virtualConsole: vc });
+    const w = dom.window, doc = w.document;
+    const homeBtns = () => doc.querySelectorAll('#nav [data-home="1"]');
+    const landing = () => !!doc.querySelector('#app .landing');
+    await sleep(120);
+
+    // 시작 화면: 트랙 카드 3개, '샘플 보기', 체험 버튼 없음
+    assert.ok(landing(), '처음에는 시작 화면');
+    assert.equal(doc.querySelectorAll('#app .trackcard').length, 3, '트랙 카드 3개');
+    assert.ok(!doc.querySelector('#nav [data-trial]'), '사이드바에 가입 없이 체험 버튼이 없다');
+    assert.ok(!/가입 없이 체험/.test(doc.querySelector('#nav').textContent + doc.querySelector('#app').textContent), '체험 문구가 없다');
+    assert.ok(/샘플 보기/.test(doc.querySelector('#app').textContent), '트랙 카드 버튼은 샘플 보기');
+
+    for (const tr of ['student', 'adult', 'korean']) {
+      const card = () => doc.querySelector(`#app [data-track="${tr}"]`);
+      // 1) 트랙 카드 → 샘플 학습자 화면(로그인 사용자 없이 profile 만)
+      assert.ok(card(), tr + ': 시작 화면에 트랙 카드');
+      card().click(); await sleep(80);
+      assert.equal(w.eval('state.user'), null, tr + ': 샘플 화면에는 로그인 사용자가 없다');
+      assert.equal(w.eval('state.profile && state.profile.track'), tr, tr + ': 샘플 학습자로 진입');
+      assert.equal(homeBtns().length, 1, tr + ': 사이드바에 홈 버튼 노출');
+      // 2) 상단 로고(제목) → 시작 화면
+      doc.querySelector('.brand').click(); await sleep(80);
+      assert.ok(landing(), tr + ': 로고를 누르면 시작 화면');
+      assert.equal(w.eval('state.profile'), null, tr + ': 샘플 학습자 정보가 지워진다');
+      assert.equal(w.eval('state.user'), null, tr + ': 로그인 사용자도 없다');
+      assert.equal(w.eval('state.enterTrack'), null, tr + ': 고른 트랙 표시도 초기화');
+      assert.equal(homeBtns().length, 0, tr + ': 시작 화면에는 홈 버튼이 없다');
+      // 3) 사이드바 홈 버튼으로도 같은 곳에 돌아온다
+      card().click(); await sleep(80);
+      assert.equal(w.eval('state.profile && state.profile.track'), tr, tr + ': 다시 샘플 진입');
+      homeBtns()[0].click(); await sleep(80);
+      assert.ok(landing(), tr + ': 사이드바 홈 버튼도 시작 화면으로');
+      assert.equal(w.eval('state.profile'), null, tr + ': 홈 버튼 뒤 샘플 상태 정리');
+    }
+    assert.equal(errs.length, 0, '오류 없음: ' + errs.join('\n'));
+    dom.window.close();
   });
 });
