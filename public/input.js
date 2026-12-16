@@ -13,7 +13,7 @@ function renderInput(app) {
   const v = state.viewAs;
   if (!v) { state.tab = 'roster'; return render(); }
   const sec = (id, title) => `<details class="fold" data-fold="${id}" id="fold_${id}" ${inOpen.has(id) ? 'open' : ''}><summary>${t(title)}</summary><div class="fold-body" id="in_${id}"></div></details>`;
-  const secs = IN_SECTIONS.filter(([id]) => id !== 'career' || ['adult', 'college'].includes(state.profile.group)); // 커리어 섹션은 성인·대학생만
+  const secs = IN_SECTIONS.filter(([id]) => id !== 'career' || isAdult() || state.profile.group === 'college'); // 커리어 섹션은 성인 트랙·대학생만
   app.innerHTML = `<div class="card"><h2>${t('in_title')}</h2><p class="sub">${t('in_help')}</p><div class="jump">${secs.map(([id, k]) => `<button data-jump="${id}">${t(k)}</button>`).join('')}</div></div>
     ${secs.map(([id, k]) => sec(id, k)).join('')}`;
   intakeCard($('#in_intake')); attendanceView($('#in_attend')); if ($('#in_career')) careerView($('#in_career'));
@@ -31,8 +31,8 @@ function basicCard(el) {
   el.innerHTML = `<div class="card">
     <div class="fgrid">
       ${F('bname', t('lbl_name'), `<input type="text" id="bname" maxlength="20" value="${esc(p.name)}">`)}
-      ${F('bgroup', t('lbl_group'), `<select id="bgroup">${Object.keys(GROUPS).map((k) => `<option value="${k}" ${p.group === k ? 'selected' : ''}>${groupLabel(k)}</option>`).join('')}</select>`)}
-      ${F('bschool', t('lbl_school'), `<input type="text" id="bschool" maxlength="40" value="${esc(p.school)}">`)}
+      ${isStudent() ? F('bgroup', t('lbl_group'), `<select id="bgroup">${Object.keys(GROUPS).map((k) => `<option value="${k}" ${p.group === k ? 'selected' : ''}>${groupLabel(k)}</option>`).join('')}</select>`) : ''}
+      ${isStudent() ? F('bschool', t('lbl_school'), `<input type="text" id="bschool" maxlength="40" value="${esc(p.school)}">`) : ''}
       ${F('bstatus', t('lbl_status'), `<select id="bstatus">${['active', 'paused', 'left'].map((k) => `<option value="${k}" ${(p.status || 'active') === k ? 'selected' : ''}>${t('en_' + k)}</option>`).join('')}</select>`)}
     </div>
     <div class="fsec">${t('fs_model')}</div>
@@ -49,10 +49,10 @@ function basicCard(el) {
     </div>
     <div class="row" style="margin-top:8px"><span class="sub">${t('per_extend_lbl')}</span><button type="button" class="sm" data-bext="30">+${t('per_m', { n: 1 })}</button><button type="button" class="sm" data-bext="90">+${t('per_m', { n: 3 })}</button><button type="button" class="sm" data-bext="180">+${t('per_m', { n: 6 })}</button></div>
     <p class="fhint">${p.endDate ? periodHint(p.endDate) : t('per_help')}</p>
-    <div class="fsec">${t('fs_parent')}</div>
+    <div class="fsec">${isStudent() ? t('fs_parent') : t('fs_session')}</div>
     <div class="fgrid">
-      ${F('bpname', t('lbl_pname'), `<input type="text" id="bpname" maxlength="20" value="${esc(p.parentName || '')}">`)}
-      ${F('bpphone', t('lbl_pphone'), `<input type="text" id="bpphone" maxlength="30" inputmode="tel" value="${esc(p.parentPhone || '')}">`)}
+      ${isStudent() ? F('bpname', t('lbl_pname'), `<input type="text" id="bpname" maxlength="20" value="${esc(p.parentName || '')}">`) : ''}
+      ${isStudent() ? F('bpphone', t('lbl_pphone'), `<input type="text" id="bpphone" maxlength="30" inputmode="tel" value="${esc(p.parentPhone || '')}">`) : ''}
       ${F('bnext', t('ns_label'), `<input type="date" id="bnext" value="${esc(p.nextSession || '')}">`)}
       ${admin ? F('bteacher', t('in_teacher'), `<select id="bteacher"><option value="">${t('unassigned')}</option>${roster.teachers.map((x) => `<option value="${esc(x.id)}" ${v.teacher?.id === x.id ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select>`) : ''}
     </div>
@@ -70,7 +70,7 @@ function basicCard(el) {
     <div class="row" style="margin-top:16px">${inDel ? `<button style="color:var(--crit)" id="bdelok">${t('in_delete_confirm')}</button><button id="bdelno">${t('btn_cancel')}</button>` : `<button style="color:var(--crit)" id="bdel">${t('in_delete')}</button>`}<span class="sub" id="bmsg">${esc(inMsg)}</span></div></div>${parentLinkCard()}`;
   bindParentLinkCard();
   const upd = () => {
-    p.name = $('#bname').value.trim() || p.name; p.group = $('#bgroup').value; p.school = $('#bschool').value.trim(); p.orgType = $('#borg').value; if ($('#bclass')) p.className = $('#bclass').value.trim(); p.status = $('#bstatus').value; p.startDate = $('#bstart').value; p.endDate = $('#bend').value; p.parentName = $('#bpname').value.trim(); p.parentPhone = $('#bpphone').value.trim(); p.nextSession = $('#bnext').value; if ($('#bseat')) { p.seat = $('#bseat').value.trim(); p.passType = $('#bpass').value.trim(); }
+    p.name = $('#bname').value.trim() || p.name; if ($('#bgroup')) p.group = $('#bgroup').value; if ($('#bschool')) p.school = $('#bschool').value.trim(); p.orgType = $('#borg').value; if ($('#bclass')) p.className = $('#bclass').value.trim(); p.status = $('#bstatus').value; p.startDate = $('#bstart').value; p.endDate = $('#bend').value; if ($('#bpname')) p.parentName = $('#bpname').value.trim(); if ($('#bpphone')) p.parentPhone = $('#bpphone').value.trim(); p.nextSession = $('#bnext').value; if ($('#bseat')) { p.seat = $('#bseat').value.trim(); p.passType = $('#bpass').value.trim(); }
     p.services = { study: $('#bs1').checked, career: $('#bs2').checked }; p.note = $('#bnote').value.trim(); p.teacherNote = $('#btnote').value.trim();
     state.viewAs.name = p.name; save('profile'); $('#bmsg').textContent = t('saved');
   };

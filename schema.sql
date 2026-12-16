@@ -6,10 +6,13 @@
 -- 사용자: 기존 Node 판과 같이 계정 전체를 JSON(body)으로 보관하고,
 -- 이메일만 UNIQUE 인덱스로 중복 가입을 막는다. (email 이 NULL 인 강사 등록 학생은 제한 없음)
 --
--- 학습 트랙(2트랙 분리)도 body 안에 들어간다. 스키마를 바꾸지 않는 이유:
---   * user.track        학습 트랙: 'student'(학생·초1~고3 교과) | 'adult'(성인·한국어 TOPIK)
+-- 학습 트랙(3트랙 분리)도 body 안에 들어간다. 스키마를 바꾸지 않는 이유:
+--   * user.track        학습 트랙: 'student'(학생·초1~고3 교과·학부모) | 'adult'(성인·학습 목표·학습 계획·스터디카페)
+--                       | 'korean'(한국어·레벨테스트 TOPIK)
 --                       값이 없으면 student 로 읽는다 → 기존 계정·기존 D1/SQLite 행은 그대로 학생 트랙
---   * data.adult        성인 트랙 학습 목적·목표 급수·주당 학습 시간 {purpose, targetLevel, weeklyHours}
+--   * data.korean       한국어 트랙 학습 목적·목표 급수·주당 학습 시간 {purpose, targetLevel, weeklyHours}
+--                       (2트랙 시절 같은 값은 data.adult 에 있으므로 화면이 이어 받는다)
+--   * data.learner      성인 트랙 학습 분야·주당 목표 시간 {focus, weeklyHours, note}
 --   * data.profile.track 로그인 전 체험용 트랙(계정이 없을 때만 쓴다)
 -- 즉 이 파일을 다시 실행해도(로컬·원격) 기존 테이블과 충돌하지 않고, 별도 ALTER/마이그레이션이 필요 없다.
 CREATE TABLE IF NOT EXISTS users (

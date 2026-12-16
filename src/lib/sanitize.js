@@ -1,10 +1,14 @@
 // 사용자 데이터(동기화 키) 서버 검증. 알려진 필드만, 길이·범위를 제한해서 저장한다.
 const GROUPS = ['elementary', 'middle', 'high', 'college', 'adult'];
-// 학습 트랙: student = 학생(초1~고3 교과·학부모 리포트), adult = 성인(한국어·TOPIK)
+// 학습 트랙: student = 학생(초1~고3 교과·학부모 리포트), adult = 성인(목표·학습계획·스터디카페),
+// korean = 한국어 학습(레벨테스트 TOPIK·학습 목적·목표 급수·영역별 로드맵)
 // 계정(user.track)에 저장하고, 로그인 전 체험은 profile.track 에도 남긴다. 값이 없으면 student 로 본다.
-const TRACKS = ['student', 'adult'];
-// 성인 트랙 학습 목적: TOPIK 취득 / 한국 유학 / 취업·비자 / 일상 회화 / 기타
-const ADULT_PURPOSES = ['topik', 'study', 'work', 'daily', 'other'];
+const TRACKS = ['student', 'adult', 'korean'];
+// 한국어 트랙 학습 목적: TOPIK 취득 / 한국 유학 / 취업·비자 / 일상 회화 / 기타
+const KOREAN_PURPOSES = ['topik', 'study', 'work', 'daily', 'other'];
+// 성인 트랙 학습 분야: 자격증·시험 / 직무·AI / 어학 / 자기계발 / 기타
+const ADULT_FOCUS = ['cert', 'job', 'lang', 'self', 'other']; // 성인 트랙 학습 분야
+const ADULT_PURPOSES = KOREAN_PURPOSES; // 옛 이름(2트랙 시절 성인=한국어). 새 코드는 KOREAN_PURPOSES 를 쓴다.
 const GOAL_TYPES = ['abroad', 'school', 'career', 'general'];
 const ORG_TYPES = ['language', 'academy', 'studyroom', 'studycafe', 'consultant', 'self']; // 어학원 / 학원 / 공부방 / 스터디카페 / 학습 컨설턴트 / 혼자 공부
 const STATUS = ['', 'green', 'yellow', 'red'];
@@ -149,15 +153,27 @@ const sanitizers = {
   visits: (v) => arr(v, 300).map((x) => ({ date: dateOr(x?.date), in: /^\d{2}:\d{2}$/.test(x?.in || '') ? x.in : '', out: /^\d{2}:\d{2}$/.test(x?.out || '') ? x.out : '' })).filter((x) => x.date && x.in),
   // 초기 상담 문진
   intake(i) { i = obj(i); return Object.fromEntries(['concern', 'goal', 'strengths', 'interests', 'habits', 'background'].map((k) => [k, clip(i[k], 600)])); },
-  // 성인 트랙 학습 설정: 학습 목적·목표 급수·주당 학습 시간. 학생 트랙에서는 쓰지 않는다.
-  adult(a) {
-    a = obj(a);
+  // 한국어 트랙 학습 설정: 학습 목적·목표 급수·주당 학습 시간. 학생·성인 트랙에서는 쓰지 않는다.
+  korean(k) {
+    k = obj(k);
     return {
-      purpose: ADULT_PURPOSES.includes(a.purpose) ? a.purpose : 'topik',
-      targetLevel: kltLevel(a.targetLevel) || 't3',
-      weeklyHours: int(a.weeklyHours, 1, 40, 5),
-      focusNote: clip(a.focusNote, 200),
-      updatedAt: dateOr(a.updatedAt),
+      purpose: KOREAN_PURPOSES.includes(k.purpose) ? k.purpose : 'topik',
+      targetLevel: kltLevel(k.targetLevel) || 't3',
+      weeklyHours: int(k.weeklyHours, 1, 40, 5),
+      focusNote: clip(k.focusNote, 200),
+      updatedAt: dateOr(k.updatedAt),
+    };
+  },
+  // 옛 2트랙 시절 성인(=한국어) 설정. 기존 저장분을 검증·이관하는 데만 쓴다.
+  adult(k) { return sanitizers.korean(k); },
+  // 성인 트랙 학습 설정: 학습 분야·주당 목표 시간·메모. 학습 목표·일정은 goal, 계획은 weekplan 을 쓴다.
+  learner(l) {
+    l = obj(l);
+    return {
+      focus: ADULT_FOCUS.includes(l.focus) ? l.focus : 'cert',
+      weeklyHours: int(l.weeklyHours, 1, 40, 5),
+      note: clip(l.note, 200),
+      updatedAt: dateOr(l.updatedAt),
     };
   },
   // 성인·대학생 커리어 프로필과 지원 현황
@@ -226,4 +242,4 @@ function sanitizeCourse(c) {
   };
 }
 
-export { sanitizers, sanitizeCourse, COURSE_TAGS, ORG_TYPES, STAFF_KEYS, ENROLL, ATT, JOB_STATUS, GROUPS, TRACKS, ADULT_PURPOSES, GOAL_TYPES, KINDS, DEEP_CATS, SHARED_DEEP, GRADE_IDS, DIAG_SUBJECTS, KLT_LEVELS, KLT_STRANDS, KLT_CLASSES, DATA_KEYS, CLIENT_KEYS, MAX_DATA_BYTES, sanitizeData, sanitizeDeep, clip, int, isDate, arr, obj };
+export { sanitizers, sanitizeCourse, COURSE_TAGS, ORG_TYPES, STAFF_KEYS, ENROLL, ATT, JOB_STATUS, GROUPS, TRACKS, KOREAN_PURPOSES, ADULT_FOCUS, ADULT_PURPOSES, GOAL_TYPES, KINDS, DEEP_CATS, SHARED_DEEP, GRADE_IDS, DIAG_SUBJECTS, KLT_LEVELS, KLT_STRANDS, KLT_CLASSES, DATA_KEYS, CLIENT_KEYS, MAX_DATA_BYTES, sanitizeData, sanitizeDeep, clip, int, isDate, arr, obj };

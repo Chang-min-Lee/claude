@@ -12,8 +12,8 @@ const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data');
 const PUBLIC = path.join(__dirname, 'public');
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon', '.webmanifest': 'application/manifest+json' };
 const SESSION_MS = 30 * 24 * 3600 * 1000;
-const { sanitizeCourse, sanitizers, sanitizeData, DATA_KEYS, CLIENT_KEYS, STAFF_KEYS, ATT, ENROLL, MAX_DATA_BYTES, SHARED_DEEP, clip: clipStr, int: intIn, isDate } = require('./lib/sanitize');
-const { trackOf, trackOfBody, trackForGroup, applyTrack, maskAdultData, stripAdultProfile } = require('./lib/track');
+const { sanitizeCourse, sanitizers, sanitizeData, DATA_KEYS, CLIENT_KEYS, STAFF_KEYS, ATT, ENROLL, MAX_DATA_BYTES, SHARED_DEEP, TRACKS, clip: clipStr, int: intIn, isDate } = require('./lib/sanitize');
+const { trackOf, trackOfBody, trackForGroup, applyTrack, maskTrackData, stripHiddenProfile, usesGrade, hasParentLink, usesKlt } = require('./lib/track');
 const DIAG_DATA = require('./public/diag-data');
 const DiagEngine = require('./public/diag-engine');
 const { createDiag } = require('./lib/diag-api');
@@ -65,8 +65,11 @@ const M = {
     msgEmpty: '메시지를 입력해 주세요.', noNote: '내용을 입력해 주세요.',
     diagSubject: '진단 과목이 올바르지 않아요.', diagGrade: '학년을 초1~고3 중에서 골라 주세요.', diagNotFound: '진단 세션을 찾을 수 없어요.', diagExpired: '진단 시간이 지났어요. 새로 시작해 주세요.',
     kltLevel: '레벨을 Level 0~TOPIK 6급 중에서 골라 주세요.', kltNotFound: '레벨테스트 세션을 찾을 수 없어요.', kltExpired: '레벨테스트 시간이 지났어요. 새로 시작해 주세요.',
-    adultNoExam: '성인 트랙에서는 학년 진단고사를 쓰지 않아요. 한국어 레벨테스트(TOPIK)를 이용해 주세요.',
-    adultNoParent: '성인 트랙에는 학부모 공유 링크가 없어요.', trackBad: '트랙을 학생/성인 중에서 골라 주세요.',
+    adultNoExam: '성인 트랙에서는 학년 진단고사를 쓰지 않아요. 학습 목표·학습 계획으로 이용해 주세요.',
+    koreanNoExam: '한국어 트랙에서는 학년 진단고사를 쓰지 않아요. 한국어 레벨테스트(TOPIK)를 이용해 주세요.',
+    adultNoKlt: '성인 트랙에서는 한국어 레벨테스트를 쓰지 않아요. 한국어를 배우신다면 계정에서 한국어 트랙으로 바꿔 주세요.',
+    adultNoParent: '성인 트랙에는 학부모 공유 링크가 없어요.', koreanNoParent: '한국어 트랙에는 학부모 공유 링크가 없어요.',
+    trackBad: '트랙을 학생/성인/한국어 중에서 골라 주세요.',
     noKeyChat: 'AI 코치를 쓰려면 서버에 ANTHROPIC_API_KEY 환경변수를 설정해 주세요. (진로검사·학습관리는 키 없이도 사용할 수 있어요.)',
   },
   vi: {
@@ -85,8 +88,11 @@ const M = {
     msgEmpty: 'Vui lòng nhập tin nhắn.', noNote: 'Vui lòng nhập nội dung.',
     diagSubject: 'Môn chẩn đoán không hợp lệ.', diagGrade: 'Hãy chọn lớp từ lớp 1 đến lớp 12.', diagNotFound: 'Không tìm thấy phiên chẩn đoán.', diagExpired: 'Phiên chẩn đoán đã hết hạn. Hãy bắt đầu lại.',
     kltLevel: 'Hãy chọn trình độ từ Level 0 đến TOPIK 6.', kltNotFound: 'Không tìm thấy phiên kiểm tra trình độ.', kltExpired: 'Phiên kiểm tra trình độ đã hết hạn. Hãy bắt đầu lại.',
-    adultNoExam: 'Lộ trình người lớn không dùng bài kiểm tra theo lớp. Hãy dùng bài kiểm tra trình độ tiếng Hàn (TOPIK).',
-    adultNoParent: 'Lộ trình người lớn không có liên kết chia sẻ cho phụ huynh.', trackBad: 'Hãy chọn lộ trình Học sinh hoặc Người lớn.',
+    adultNoExam: 'Lộ trình người lớn không dùng bài kiểm tra theo lớp. Hãy dùng mục tiêu và kế hoạch học tập.',
+    koreanNoExam: 'Lộ trình tiếng Hàn không dùng bài kiểm tra theo lớp. Hãy dùng bài kiểm tra trình độ tiếng Hàn (TOPIK).',
+    adultNoKlt: 'Lộ trình người lớn không dùng bài kiểm tra trình độ tiếng Hàn. Nếu bạn học tiếng Hàn, hãy đổi sang lộ trình tiếng Hàn trong phần tài khoản.',
+    adultNoParent: 'Lộ trình người lớn không có liên kết chia sẻ cho phụ huynh.', koreanNoParent: 'Lộ trình tiếng Hàn không có liên kết chia sẻ cho phụ huynh.',
+    trackBad: 'Hãy chọn lộ trình Học sinh, Người lớn hoặc Tiếng Hàn.',
     noKeyChat: 'Để dùng AI, hãy cài biến môi trường ANTHROPIC_API_KEY trên máy chủ. (Trắc nghiệm sở thích và quản lý học tập vẫn dùng được khi không có khóa.)',
   },
 };
@@ -417,7 +423,7 @@ const routes = {
     limit('parent:' + ip(req), 60, 10 * 60000);
     const tok = url.searchParams.get('t') || '';
     const l = tok.length >= 20 && Object.values(db.users).find((x) => x.role === 'learner' && x.parentToken === tok);
-    if (!l || trackOf(l) === 'adult') throw new HttpError(404, 'notFound'); // 성인 트랙은 학부모 리포트를 제공하지 않는다
+    if (!l || !hasParentLink(trackOf(l))) throw new HttpError(404, 'notFound'); // 학부모 리포트는 학생 트랙에만 있다
     const d = { ...(l.data || {}) }; delete d.chat; delete d.counsel; delete d.messages;
     if (d.deep) { d.deep = { ...d.deep }; delete d.deep.wellbeing; }
     const t = teacherOf(l.id);
@@ -483,13 +489,13 @@ const routes = {
     if (t) { delete db.sessions[sha(t)]; store.removeSession(sha(t)); }
     return { ok: true };
   },
-  'GET /api/me': async (req) => { const u = needUser(req); const d = { ...(u.data || {}) }; delete d.counsel; const t = u.role === 'learner' ? teacherOf(u.id) : null; return { user: publicUser(u), data: maskAdultData(d, trackOf(u)), teacher: t ? { id: t.id, name: t.name } : null }; },
-  // 내 학습 트랙 전환(학생 ↔ 성인). 성인으로 바꿔도 학년·학부모 값은 지우지 않고 응답에서만 감춘다.
+  'GET /api/me': async (req) => { const u = needUser(req); const d = { ...(u.data || {}) }; delete d.counsel; const t = u.role === 'learner' ? teacherOf(u.id) : null; return { user: publicUser(u), data: maskTrackData(d, trackOf(u)), teacher: t ? { id: t.id, name: t.name } : null }; },
+  // 내 학습 트랙 전환(학생 / 성인 / 한국어). 학생이 아니어도 학년·학부모 값은 지우지 않고 응답에서만 감춘다.
   'POST /api/track': async (req) => {
     const u = needUser(req);
     if (u.role !== 'learner') throw new HttpError(403, 'learnerOnly');
     const b = await readBody(req);
-    if (!['student', 'adult'].includes(b.track)) throw new HttpError(400, 'trackBad');
+    if (!TRACKS.includes(b.track)) throw new HttpError(400, 'trackBad');
     applyTrack(u, b.track); persist(u);
     return { ok: true, track: trackOf(u) };
   },
@@ -497,7 +503,7 @@ const routes = {
     const u = needUser(req);
     if (u.role !== 'learner') throw new HttpError(403, 'learnerOnly');
     const b = await readBody(req);
-    storeData(u, stripAdultProfile(sanitizeData(b.data, CLIENT_KEYS.filter((k) => !STAFF_KEYS.includes(k))), trackOf(u), u.data?.profile));
+    storeData(u, stripHiddenProfile(sanitizeData(b.data, CLIENT_KEYS.filter((k) => !STAFF_KEYS.includes(k))), trackOf(u), u.data?.profile));
     return { ok: true };
   },
   'POST /api/password': async (req) => {
@@ -522,7 +528,7 @@ const routes = {
   'GET /api/export': async (req) => { // 개인정보 열람·이동권: 내 계정 정보와 데이터 전체
     const u = needUser(req);
     const d = { ...(u.data || {}) }; delete d.counsel; // 강사의 내부 상담일지는 본인 내보내기에 포함하지 않는다
-    return { account: { name: u.name, email: u.email, role: u.role, track: trackOf(u) }, data: maskAdultData(d, trackOf(u)) };
+    return { account: { name: u.name, email: u.email, role: u.role, track: trackOf(u) }, data: maskTrackData(d, trackOf(u)) };
   },
   'POST /api/regen-code': async (req) => { const u = needUser(req); u.shareCode = newCode(); persist(u); return { shareCode: u.shareCode }; },
   'POST /api/link': async (req) => {
@@ -626,11 +632,13 @@ const routes = {
     const name = clipStr(b.name, 20);
     if (!name) throw new HttpError(400, 'nameReq');
     const track = trackForGroup(b.track, b.group);
-    const profile = sanitizers.profile({ name, group: track === 'adult' ? 'adult' : b.group, track, services: b.services, school: b.school, note: b.note, orgType: b.orgType, className: b.className, startDate: b.startDate, endDate: b.endDate });
+    const profile = sanitizers.profile({ name, group: track === 'student' ? b.group : 'adult', track, services: b.services, school: b.school, note: b.note, orgType: b.orgType, className: b.className, startDate: b.startDate, endDate: b.endDate });
     const goal = sanitizers.goal({ type: b.goalType, label: b.goalLabel, date: b.goalDate });
     const l = newUser({ email: null, name, role: 'learner', track, managedBy: u.id, data: { profile, goal, consent: { wellbeing: true } } });
-    if (track === 'adult') { // 성인 트랙: 학습 목적·목표 급수를 함께 저장
-      l.data.adult = sanitizers.adult({ purpose: b.purpose, targetLevel: b.targetLevel, weeklyHours: b.weeklyHours });
+    if (track === 'korean') { // 한국어 트랙: 학습 목적·목표 급수를 함께 저장
+      l.data.korean = sanitizers.korean({ purpose: b.purpose, targetLevel: b.targetLevel, weeklyHours: b.weeklyHours });
+    } else if (track === 'adult') { // 성인 트랙: 학습 분야·주당 목표 시간
+      l.data.learner = sanitizers.learner({ focus: b.focus, weeklyHours: b.weeklyHours });
     }
     db.users[l.id] = l;
     const tid = u.role === 'teacher' ? u.id : db.users[b.teacherId]?.role === 'teacher' ? b.teacherId : null;
@@ -707,7 +715,8 @@ const routes = {
     const b = await readBody(req);
     const learner = diagTarget(u, b);
     if (!learner || learner.role !== 'learner') throw new HttpError(403, 'learnerOnly');
-    if (trackOf(learner) === 'adult') throw new HttpError(403, 'adultNoExam'); // 성인 트랙: 학년(초1~고3) 진단고사 없음
+    const lTrack = trackOf(learner);
+    if (!usesGrade(lTrack)) throw new HttpError(403, lTrack === 'korean' ? 'koreanNoExam' : 'adultNoExam'); // 학년(초1~고3) 진단고사는 학생 트랙 전용
     return diag.start({ store, learnerId: learner.id, subject: clipStr(b.subject, 8), startGrade: clipStr(b.startGrade, 4), maxRise: intIn(b.maxRise, 0, 4, undefined) });
   },
   'POST /api/diag/answer': async (req) => {
@@ -740,6 +749,7 @@ const routes = {
     const b = await readBody(req);
     const learner = diagTarget(u, b);
     if (!learner || learner.role !== 'learner') throw new HttpError(403, 'learnerOnly');
+    if (!usesKlt(trackOf(learner))) throw new HttpError(403, 'adultNoKlt'); // 한국어 레벨테스트는 한국어 트랙 중심(성인 트랙은 제외)
     return klt.start({ store, learnerId: learner.id, startLevel: clipStr(b.startLevel, 4) });
   },
   'POST /api/klt/answer': async (req) => {
@@ -858,7 +868,7 @@ const paramRoutes = [
   ['GET', /^\/api\/students\/([\w-]+)$/, async (req, url, [id]) => {
     const u = needUser(req), l = learnerOr404(u, id);
     const t = teacherOf(l.id);
-    return { user: { id: l.id, name: l.name, managed: !l.email, track: trackOf(l), shareCode: isStaff(u) ? l.shareCode : undefined, parentToken: isStaff(u) && trackOf(l) !== 'adult' ? l.parentToken : undefined }, data: maskAdultData(dataFor(u, l), trackOf(l)), teacher: t ? { id: t.id, name: t.name } : null, canWrite: canWrite(u, l) };
+    return { user: { id: l.id, name: l.name, managed: !l.email, track: trackOf(l), shareCode: isStaff(u) ? l.shareCode : undefined, parentToken: isStaff(u) && hasParentLink(trackOf(l)) ? l.parentToken : undefined }, data: maskTrackData(dataFor(u, l), trackOf(l)), teacher: t ? { id: t.id, name: t.name } : null, canWrite: canWrite(u, l) };
   }],
   ['PUT', /^\/api\/students\/([\w-]+)\/data$/, async (req, url, [id]) => {
     const u = needUser(req);
@@ -871,7 +881,7 @@ const paramRoutes = [
       const prev = l.data?.deep?.wellbeing;
       if (prev) clean.deep.wellbeing = prev; else delete clean.deep.wellbeing;
     }
-    storeData(l, stripAdultProfile(clean, trackOf(l), l.data?.profile));
+    storeData(l, stripHiddenProfile(clean, trackOf(l), l.data?.profile));
     return { ok: true };
   }],
   ['PUT', /^\/api\/students\/([\w-]+)\/meta$/, async (req, url, [id]) => { // 담당 강사 배정 (관리자)
@@ -888,7 +898,7 @@ const paramRoutes = [
   ['POST', /^\/api\/students\/([\w-]+)\/parent-link$/, async (req, url, [id]) => { // 강사·관리자: 학부모 공유 링크 발급(재발급 시 이전 링크는 무효)
     const u = needUser(req); if (!isStaff(u)) throw new HttpError(403, 'staffOnly');
     const l = learnerOr404(u, id, true);
-    if (trackOf(l) === 'adult') throw new HttpError(400, 'adultNoParent'); // 성인 트랙에는 학부모 링크가 없다
+    if (!hasParentLink(trackOf(l))) throw new HttpError(400, trackOf(l) === 'korean' ? 'koreanNoParent' : 'adultNoParent'); // 학부모 링크는 학생 트랙에만 있다
     const token = crypto.randomBytes(24).toString('hex');
     l.parentToken = token; persist(l);
     return { token };

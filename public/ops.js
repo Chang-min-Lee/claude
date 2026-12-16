@@ -21,6 +21,7 @@ function bindOrgCard() {
 const parentUrl = (tok) => `${location.origin}${location.pathname}?p=${tok}`;
 function parentLinkCard() {
   const v = state.viewAs; if (!v || state.ro || PREVIEW) return '';
+  if (!isStudent()) return ''; // 학부모 공유 링크는 학생 트랙에만 있다
   const tok = v.parentToken;
   return `<div class="card"><h2>${t('pl_title')}</h2><p class="sub">${t('pl_help')}</p>
     ${tok ? `<input type="text" id="plurl" readonly value="${esc(parentUrl(tok))}" onclick="this.select()">

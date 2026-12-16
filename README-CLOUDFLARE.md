@@ -9,8 +9,8 @@ API 경로·요청/응답 JSON·역할/권한 규칙은 기존 `server.js` 와 �
 - 저장소: `src/lib/store.js` (D1) + `schema.sql`
 - `src/lib/sanitize.js`, `src/lib/ai.js`: `lib/` 의 같은 파일을 ESM(`import`/`export`)으로만 바꾼 복사본입니다.
   검증 규칙이나 AI 프롬프트를 고칠 때는 `lib/` 와 `src/lib/` 를 함께 맞춰 주세요.
-- 학습 트랙(학생/성인) 규칙은 `lib/track.js` 하나를 Node 서버와 Worker 가 함께 import 합니다(양쪽 동작이 갈라지지 않게).
-  트랙은 `users.body` JSON 안(`user.track`, `data.adult`)에 저장되므로 schema.sql 변경·마이그레이션이 필요 없습니다.
+- 학습 트랙(학생/성인/한국어) 규칙은 `lib/track.js` 하나를 Node 서버와 Worker 가 함께 import 합니다(양쪽 동작이 갈라지지 않게).
+  트랙은 `users.body` JSON 안(`user.track`, `data.korean`, `data.learner`)에 저장되므로 schema.sql 변경·마이그레이션이 필요 없습니다.
 - 비밀번호: Web Crypto PBKDF2-SHA256 (`src/lib/crypto.js`)
 
 ```

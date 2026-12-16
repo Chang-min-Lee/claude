@@ -14,8 +14,11 @@ function subnav(tab, ids) {
 }
 function bindSubnav(app, tab) { app.querySelectorAll('[data-sub]').forEach((b) => (b.onclick = () => { state.sub[tab] = b.dataset.sub; render(); })); }
 
+const planViews = () => (isStudent() ? ['schedule', 'weekplan', 'goal', 'grades', 'courses'] : ['schedule', 'weekplan', 'goal', 'courses']); // 성적은 학생 트랙만
 function renderPlan(app) {
-  app.innerHTML = subnav('plan', ['schedule', 'weekplan', 'goal', 'grades', 'courses']) + '<div id="planbody"></div>';
+  const ids = planViews();
+  if (!ids.includes(state.sub.plan)) state.sub.plan = ids[0];
+  app.innerHTML = subnav('plan', ids) + '<div id="planbody"></div>';
   bindSubnav(app, 'plan');
   ({ schedule: schedView, weekplan: weekplanView, goal: goalView, grades: gradesView, courses: (el) => coursesView(el, isStaffView() && !!state.viewAs) }[state.sub.plan] || schedView)($('#planbody'));
 }

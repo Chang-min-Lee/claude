@@ -343,7 +343,7 @@ svg.trend { max-width:460px; }
 .lhint { margin-top:1.6em; padding:12px 14px; border-radius:12px; background:var(--main2); color:var(--main-strong); font-weight:600; }
 /* ---------- 학습 트랙 선택(학생 / 성인) ---------- */
 .trackq { font-size:1.05rem; margin:0 0 .6em; }
-.trackpick { display:grid; grid-template-columns:repeat(2,1fr); gap:12px; margin:0 0 1.6em; }
+.trackpick { display:grid; grid-template-columns:repeat(auto-fit,minmax(240px,1fr)); gap:12px; margin:0 0 1.6em; }
 .trackcard { display:flex; flex-direction:column; align-items:flex-start; gap:6px; padding:18px; text-align:left; background:var(--surface); border:2px solid var(--line); border-radius:16px; cursor:pointer; }
 .trackcard:hover { border-color:var(--main); }
 .trackcard .ei { width:40px; height:40px; border-radius:12px; background:var(--main2); color:var(--main-strong); display:flex; align-items:center; justify-content:center; }
@@ -351,6 +351,9 @@ svg.trend { max-width:460px; }
 .trackcard b { font-size:1.05rem; } .trackcard small { color:var(--sub); line-height:1.55; }
 .trackcard .go { margin-top:8px; font-weight:700; color:var(--main-strong); }
 .trackcard.adult { background:linear-gradient(180deg,var(--main2),var(--surface)); }
+.trackcard.korean { background:linear-gradient(180deg,var(--gold2),var(--surface)); }
+.tag.trk-korean { background:var(--gold2); color:var(--gold-strong); }
+.tag.trk-adult { background:var(--main2); color:var(--main-strong); }
 @media (max-width:560px) { .trackpick { grid-template-columns:1fr; } }
 @media (max-width:860px) { .lwho { grid-template-columns:1fr; } .sideuser { display:none; } .lhint { margin-bottom:80px; } .landing { margin-top:1vh; } #nav .navlabel { display:none; } }
 

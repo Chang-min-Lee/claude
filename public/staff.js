@@ -10,7 +10,7 @@ async function openStudent(id, tab) {
     state.ro = !r.canWrite; state.diagRound = undefined;
     if (!state.profile) state.profile = newProfile(r.user.name);
     state.profile.services = state.profile.services || { study: true, career: true };
-    state.tab = state.ro ? 'report' : (tab || 'sdash'); state.sub = { plan: 'schedule', report: state.ro ? (isAdult() ? 'comp' : 'parent') : 'comp' }; tv = freshTv();
+    state.tab = state.ro ? 'report' : (tab || 'sdash'); state.sub = { plan: 'schedule', report: state.ro ? (isStudent() ? 'parent' : 'comp') : 'comp' }; tv = freshTv();
     render(); scrollTo(0, 0);
   } catch (e) { state.notice = e.message; render(); }
 }
@@ -91,13 +91,14 @@ function todayTiles() {
 function renderRoster(app) {
   if (!roster.loaded && !roster.loading) loadRoster();
   const admin = roleOf() === 'admin', q = roster.q.trim().toLowerCase();
-  const list = roster.learners.filter((l) => (!q || l.name.toLowerCase().includes(q)) && (!roster.track || (l.track || 'student') === roster.track) && (!roster.teacher || (roster.teacher === '_none' ? !l.teacher : l.teacher?.id === roster.teacher)) && (!roster.watch || l.status === 'watch') && flagPass(l) && (!roster.cls || (l.className || '') === (roster.cls === '_none' ? '' : roster.cls)) && (roster.left || l.enroll !== 'left'));
+  const list = roster.learners.filter((l) => (!q || l.name.toLowerCase().includes(q)) && (!roster.track || (TRACK_IDS.includes(l.track) ? l.track : 'student') === roster.track) && (!roster.teacher || (roster.teacher === '_none' ? !l.teacher : l.teacher?.id === roster.teacher)) && (!roster.watch || l.status === 'watch') && flagPass(l) && (!roster.cls || (l.className || '') === (roster.cls === '_none' ? '' : roster.cls)) && (roster.left || l.enroll !== 'left'));
   const avatar = (n) => { const h = [...n].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7) % 6; return `<span class="av av${h}" aria-hidden="true">${esc([...n.trim()][0] || '?')}</span>`; };
   const L = roster.learners, cnt = { watch: L.filter((l) => l.status === 'watch').length, msg: L.filter((l) => l.awaiting).length, end: L.filter((l) => l.flags.endSoon || l.flags.ended).length, dday: L.filter((l) => l.flags.ddaySoon).length, idle: L.filter((l) => l.flags.idle).length };
   const chip = (k, lb) => `<button class="sstat ${(k === 'watch' ? roster.watch : roster.flag === k) ? 'on' : ''} ${cnt[k] ? 'has' : ''}" data-flag="${k}"><b>${cnt[k]}</b> ${t(lb)}</button>`;
+  const trkOf = (l) => (TRACK_IDS.includes(l.track) ? l.track : 'student'); // 트랙 배지(학생/성인/한국어)
   const rows = list.map((l) => `<div class="srow ${l.enroll === 'left' ? 'off' : ''}"><input type="checkbox" data-sel="${esc(l.id)}" ${roster.sel.has(l.id) ? 'checked' : ''} aria-label="${esc(l.name)}">
-      ${avatar(l.name)}<div class="smain"><b>${esc(l.name)}</b>${l.managed ? ` <span class="tag">${t('managed')}</span>` : ''}<span class="tag ${l.track === 'adult' ? 'strong' : ''}">${trackLabel(l.track === 'adult' ? 'adult' : 'student')}</span>${l.enroll === 'paused' ? ` <span class="tag">${t('en_paused')}</span>` : l.enroll === 'left' ? ` <span class="tag">${t('en_left')}</span>` : ''}
-        <div class="sub">${l.track === 'adult' ? '' : l.group ? esc(groupLabel(l.group)) : ''}${l.className ? (l.track === 'adult' ? '' : ' · ') + esc(l.className) : ''}${admin && l.teacher ? ' · ' + esc(l.teacher.name) : ''}</div>
+      ${avatar(l.name)}<div class="smain"><b>${esc(l.name)}</b>${l.managed ? ` <span class="tag">${t('managed')}</span>` : ''}<span class="tag trk-${esc(trkOf(l))} ${trkOf(l) !== 'student' ? 'strong' : ''}">${trackLabel(trkOf(l))}</span>${l.enroll === 'paused' ? ` <span class="tag">${t('en_paused')}</span>` : l.enroll === 'left' ? ` <span class="tag">${t('en_left')}</span>` : ''}
+        <div class="sub">${[l.group && l.group !== 'adult' ? groupLabel(l.group) : '', l.className || '', admin && l.teacher ? l.teacher.name : ''].filter(Boolean).map((x) => esc(x)).join(' · ')}</div>
         <div class="stags">${l.awaiting ? `<span class="tag strong">${t('flag_msg')}</span>` : ''}${l.flags.ended ? `<span class="tag weak">${t('per_tag_ended')}</span>` : l.flags.endSoon ? `<span class="tag weak">${t('per_tag_soon', { n: l.endDays })}</span>` : ''}${l.nextSession && l.nextSession >= today() ? `<span class="tag">📅 ${esc(l.nextSession.slice(5))}</span>` : ''}</div></div>
       <div class="sgoal">${l.goal.label ? `<span>${esc(l.goal.label)}</span>` : `<span class="sub">-</span>`}${ddayCell(l)}</div>
       <div class="smet"><span title="${t('stat_streak')}">🔥 ${unit('unit_day', l.streak)}</span><span title="${t('last7')}">⏱ ${unit('unit_min', sum(l.week))}</span><span title="${t('roster_tasks')}">✓ ${l.doneCount}/${l.doneCount + l.openCount}</span></div>
@@ -107,7 +108,7 @@ function renderRoster(app) {
     ${L.length ? ivCard() : ''}${admin && !L.length && roster.loaded ? quickStart() : ''}
     ${L.length ? `<div class="statstrip">${chip('watch', 'st_watch')}${chip('msg', 'flag_msg')}${chip('end', 'tile_end')}${chip('dday', 'tile_dday')}${chip('idle', 'flag_idle')}</div>` : ''}
     <div class="toolbar"><input type="search" id="rq" placeholder="🔎 ${t('roster_search')}" value="${esc(roster.q)}" aria-label="${t('roster_search')}">
-      <select id="rtrk" aria-label="${t('reg_track')}"><option value="">${t('roster_track_all')}</option><option value="student" ${roster.track === 'student' ? 'selected' : ''}>${t('roster_track_student')}</option><option value="adult" ${roster.track === 'adult' ? 'selected' : ''}>${t('roster_track_adult')}</option></select>
+      <select id="rtrk" aria-label="${t('reg_track')}"><option value="">${t('roster_track_all')}</option>${TRACK_IDS.map((k) => `<option value="${k}" ${roster.track === k ? 'selected' : ''}>${t(ROSTER_TRACK[k])}</option>`).join('')}</select>
       ${admin ? `<select id="rt" aria-label="${t('teacher_lbl')}"><option value="">${t('roster_all_teachers')}</option><option value="_none" ${roster.teacher === '_none' ? 'selected' : ''}>${t('unassigned')}</option>${roster.teachers.map((x) => `<option value="${esc(x.id)}" ${roster.teacher === x.id ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select>` : ''}
       <select id="rcls" aria-label="${t('cls_name')}"><option value="">${t('cls_all')}</option>${clsOpts.map((n) => `<option value="${esc(n)}" ${roster.cls === n ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select>
       <label class="chipbtn ${roster.left ? 'on' : ''}"><input type="checkbox" id="rleft" ${roster.left ? 'checked' : ''} hidden> ${t('cls_show_left')}</label>
@@ -160,10 +161,18 @@ function renderRegister(app) {
       <div class="fsec">${t('fs_basic')}</div>
       <div class="fgrid">
         ${F('rname', t('lbl_name'), `<input type="text" id="rname" maxlength="20" autofocus>`)}
-        ${F('rtrk', t('reg_track'), `<select id="rtrk"><option value="student">${t('roster_track_student')}</option><option value="adult">${t('roster_track_adult')}</option></select>`)}
-        ${F('rgroup', t('lbl_group'), `<select id="rgroup">${Object.keys(GROUPS).map((k) => `<option value="${k}" ${k === 'high' ? 'selected' : ''}>${groupLabel(k)}</option>`).join('')}</select>`)}
-        ${F('rschool', t('lbl_school'), `<input type="text" id="rschool" maxlength="40">`)}
+        ${F('rtrk', t('reg_track'), `<select id="rtrk">${TRACK_IDS.map((k) => `<option value="${k}">${t(ROSTER_TRACK[k])}</option>`).join('')}</select>`)}
+        <div class="field" id="f-rgroup"><label for="rgroup">${t('lbl_group')}</label><select id="rgroup">${['elementary', 'middle', 'high', 'college'].map((k) => `<option value="${k}" ${k === 'high' ? 'selected' : ''}>${groupLabel(k)}</option>`).join('')}</select></div>
+        <div class="field" id="f-rschool"><label for="rschool">${t('lbl_school')}</label><input type="text" id="rschool" maxlength="40"></div>
         ${admin ? F('rteacher', t('in_teacher'), `<select id="rteacher"><option value="">${t('unassigned')}</option>${roster.teachers.map((x) => `<option value="${esc(x.id)}">${esc(x.name)}</option>`).join('')}</select>`) : ''}
+      </div>
+      <div class="fgrid" id="sec-korean" hidden>
+        ${F('rpurpose', t('adult_purpose'), `<select id="rpurpose">${KOREAN_PURPOSES.map((p) => `<option value="${p}">${purposeLabel(p)}</option>`).join('')}</select>`)}
+        ${F('rtarget', t('adult_target'), `<select id="rtarget">${adultLevels().map((L) => `<option value="${L.id}" ${L.id === 't3' ? 'selected' : ''}>${L.label}</option>`).join('')}</select>`)}
+      </div>
+      <div class="fgrid" id="sec-adult" hidden>
+        ${F('rfocus', t('ad_focus'), `<select id="rfocus">${ADULT_FOCUS.map((f) => `<option value="${f}">${focusLabel(f)}</option>`).join('')}</select>`)}
+        ${F('rhours', t('ad_hours'), `<input type="number" id="rhours" min="1" max="40" value="5" style="max-width:110px">`)}
       </div>
       <div class="fsec">${t('fs_model')}</div>
       <div class="fgrid">${F('rorg', t('lbl_org'), `<select id="rorg"><option value="">${t('ot_none')}</option>${['language', 'academy', 'studyroom', 'studycafe', 'consultant', 'self'].map((k) => `<option value="${k}">${t('ot_' + k)}</option>`).join('')}</select>`, true)}</div>
@@ -188,11 +197,20 @@ function renderRegister(app) {
       <textarea id="bulk" rows="5" placeholder="${t('bulk_example')}: Nguyen Mai,high,Lê Quý Đôn,SAT 1400,2027-03-01">${esc(reg.bulk || '')}</textarea>
       <button id="bprev">${t('bulk_preview')}</button> <button class="primary" id="bgo">${t('bulk_go')}</button> <span class="sub" id="bmsg">${esc(reg.bmsg || '')}</span>
       ${reg.codes ? `<p><b>${t('bulk_done', { n: reg.codes.length })}</b> <button id="bcsv">${t('bulk_codes')}</button></p>` : ''}</div>`;
+  const syncTrackFields = () => { // 고른 트랙에 맞는 입력만 보여 준다(학생: 학교급 / 성인: 분야·시간 / 한국어: 목적·목표 급수)
+    const tr = $('#rtrk').value;
+    $('#f-rgroup').hidden = tr !== 'student';
+    $('#f-rschool').hidden = tr !== 'student';
+    $('#sec-korean').hidden = tr !== 'korean';
+    $('#sec-adult').hidden = tr !== 'adult';
+  };
+  $('#rtrk').onchange = syncTrackFields; syncTrackFields();
   $('#rsubmit').onclick = async () => {
     const name = $('#rname').value.trim(); if (!name) { $('#rmsg').textContent = t('reg_need_name'); return; }
     $('#rsubmit').disabled = true;
+    const tr = $('#rtrk').value;
     try {
-      const r = await api('/api/students', { method: 'POST', body: { name, track: $('#rtrk').value, group: $('#rtrk').value === 'adult' ? 'adult' : $('#rgroup').value, school: $('#rschool').value, note: $('#rnote').value, goalType: $('#rgtype').value, goalLabel: $('#rglabel').value, goalDate: $('#rgdate').value, orgType: $('#rorg').value, startDate: $('#rstart').value, endDate: $('#rend').value, services: { study: $('#rs1').checked, career: $('#rs2').checked }, teacherId: $('#rteacher')?.value || '' } });
+      const r = await api('/api/students', { method: 'POST', body: { name, track: tr, group: tr === 'student' ? $('#rgroup').value : 'adult', school: $('#rschool').value, note: $('#rnote').value, goalType: $('#rgtype').value, goalLabel: $('#rglabel').value, goalDate: $('#rgdate').value, orgType: $('#rorg').value, startDate: $('#rstart').value, endDate: $('#rend').value, services: { study: $('#rs1').checked, career: $('#rs2').checked }, teacherId: $('#rteacher')?.value || '', purpose: $('#rpurpose')?.value, targetLevel: $('#rtarget')?.value, focus: $('#rfocus')?.value, weeklyHours: +($('#rhours')?.value || 5) } });
       reg = { result: { id: r.id, name, shareCode: r.shareCode }, msg: '' }; roster.loaded = false; render();
     } catch (e) { $('#rmsg').textContent = e.message; $('#rsubmit').disabled = false; }
   };
