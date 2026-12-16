@@ -2,7 +2,13 @@
 const isGuardianView = () => state.user?.role === 'guardian';
 const isStaffView = () => ['teacher', 'admin'].includes(state.user?.role);
 const PRINT_TESTS = TEST_IDS.filter((id) => id !== 'wellbeing'); // 외부에 제출하는 문서에는 정서웰빙을 넣지 않는다
-const reportTabs = () => (isGuardianView() ? ['parent', 'comp', 'diag'] : isStaffView() ? ['comp', 'student', 'parent', 'diag', 'teacher'] : ['comp', 'student', 'parent', 'diag']);
+// 성인 트랙에서는 학부모용 리포트(학년·보호자 서명·학부모 안내)를 탭에서 뺴고, 문서 머리글도 나이 구분 대신 트랙을 쓴다.
+const reportTabs = () => {
+  const adult = isAdult();
+  if (isGuardianView()) return adult ? ['comp', 'diag'] : ['parent', 'comp', 'diag'];
+  const base = adult ? ['comp', 'student', 'diag'] : ['comp', 'student', 'parent', 'diag'];
+  return isStaffView() ? [...base, 'teacher'] : base;
+};
 
 function docNo(code) {
   const seed = state.viewAs?.id || state.profile?.name || 'x';
@@ -78,7 +84,7 @@ function testCard(id, opts = {}) {
 }
 function letterhead(title, no) {
   return `<div class="letterhead"><div><div class="org">🧭 ${esc(orgName())}${state.org?.orgPhone ? ` <span class="sub">· ${esc(state.org.orgPhone)}</span>` : ''}</div><div class="lh-title">${title}</div></div>
-    <div class="lh-meta">${t('doc_no')}: <b>${no}</b><br>${t('doc_date')}: <b>${today()}</b><br>${t('doc_name')}: <b>${esc(state.profile.name)}</b> · ${esc(groupLabel(state.profile.group))}</div></div>`;
+    <div class="lh-meta">${t('doc_no')}: <b>${no}</b><br>${t('doc_date')}: <b>${today()}</b><br>${t('doc_name')}: <b>${esc(state.profile.name)}</b> · ${esc(isAdult() ? trackLabel('adult') : groupLabel(state.profile.group))}</div></div>`;
 }
 const printBtn = () => `<div class="noprint"><button class="primary" id="doprint">🖨 ${t('btn_print')}</button> <span class="sub">${t('print_hint')}</span></div>`;
 const bindPrint = () => { const b = $('#doprint'); if (b) b.onclick = () => window.print(); };

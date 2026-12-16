@@ -33,9 +33,7 @@ function renderExam(app) {
   const est = picked.length * 14;
   const history = [...examHistory()].reverse(); // 최신순
   const latest = cur.subjectIds.map((s) => examLatest(s)).filter(Boolean);
-  app.innerHTML = `<div class="card"><h2>${t('kl_entry_title')}</h2><p class="sub">${t('kl_entry_desc')}</p>
-      <div class="actions"><button class="primary" id="klgo">${t('kl_entry_btn')}</button><span class="sub">${t('kl_questions')}</span></div></div>
-    <div class="card"><h2>${t('ex_title')}</h2><p class="sub">${t('ex_sub')}</p>
+  app.innerHTML = `<div class="card"><h2>${t('ex_title')}</h2><p class="sub">${t('ex_sub')}</p>
       <div class="row"><label for="exgrade">${t('ex_grade_lbl')}</label><select id="exgrade">${cur.grades.map((g) => `<option value="${g.id}" ${g.id === ex.grade ? 'selected' : ''}>${g.label}</option>`).join('')}</select></div>
       <div class="row"><b>${t('ex_basic')}</b><span class="sub">${['kor', 'eng', 'math'].map((s) => cur.subjects[s].label).join(' · ')}</span></div>
       <div class="chips">${cur.subjectIds.map((s) => `<button type="button" class="chipbtn ${ex.picks[s] ? 'on' : ''}" data-sub="${s}">${cur.subjects[s].label}${cur.subjects[s].required ? '' : ' · ' + t('ex_opt')}</button>`).join('')}</div>
@@ -46,7 +44,6 @@ function renderExam(app) {
     ${latest.length ? `<div class="card"><h2>${t('ex_summary')}</h2>${latest.map((r) => `<div class="kv"><span>${esc(examLine(r))}</span><button class="sub" data-h="${history.indexOf(r)}">${t('ex_detail')}</button></div>`).join('')}</div>` : ''}
     <div class="card"><h2>${t('ex_history')}</h2>${history.length ? history.slice(0, 12).map((r, i) => `<div class="kv"><span>${esc(r.date)} · ${esc(examLine(r))}</span><button class="sub" data-h="${i}">${t('ex_detail')}</button></div>`).join('') : `<p class="sub">${t('ex_no_history')}</p>`}</div>`;
   $('#exgrade').onchange = (e) => { ex.grade = e.target.value; };
-  if ($('#klgo')) $('#klgo').onclick = () => { state.tab = 'klt'; render(); scrollTo(0, 0); };
   app.querySelectorAll('[data-sub]').forEach((b) => (b.onclick = () => { ex.picks[b.dataset.sub] = !ex.picks[b.dataset.sub]; render(); }));
   $('#exstart').onclick = () => examStart(picked);
   app.querySelectorAll('[data-h]').forEach((b) => (b.onclick = () => {

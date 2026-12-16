@@ -9,7 +9,7 @@ const COLS = ['#BE185D', '#0E7490', '#4338CA', '#B45309', '#15803D', '#6D28D9'];
 
 const L = (ko, vi) => (lang === 'vi' ? vi : ko);
 function demoInit() {
-  const mk = (id, name, group, teacherId, extra) => ({ id, name, email: extra.email ?? null, role: 'learner', shareCode: extra.code, teacherId, data: extra.data });
+  const mk = (id, name, group, teacherId, extra) => ({ id, name, email: extra.email ?? null, role: 'learner', track: extra.track || 'student', shareCode: extra.code, teacherId, data: extra.data });
   const students = {
     mai: mk('mai', 'Nguyễn Thị Mai', 'high', 't_kim', { code: 'MAI12345', data: {
       messages: [{ id: 'm1', at: dAgo(2) + 'T18:20:00Z', from: 'learner', name: 'Nguyễn Thị Mai', text: L('선생님, 쓰기 첨삭은 언제 받을 수 있나요?', 'Cô ơi, khi nào em nhận được bài chấm viết ạ?') }, { id: 'm2', at: dAgo(2) + 'T19:05:00Z', from: 'staff', name: L('김하리 강사', 'Cô Kim Hari'), text: L('내일 수업 전에 보내 줄게요. 듣기 15분도 잊지 마세요!', 'Ngày mai trước giờ học cô sẽ gửi. Đừng quên nghe 15 phút nhé!') }],
@@ -33,7 +33,8 @@ function demoInit() {
       tasks: [{ text: L('수학 오답노트','Sổ chép lỗi sai môn Toán'), done: false }, { text: L('영어 단어','Từ vựng tiếng Anh'), done: false }], schedule: [blk(1, 19, 20, L('수학','Toán'), COLS[0])], weekplan: [{ subject: L('수학','Toán'), kind: 'school', detail: L('문제집 20쪽','Sách bài tập trang 20'), days: ['red', 'red', '', '', '', '', ''] }],
       grades: [{ subject: L('수학','Toán'), score: '70', date: dAgo(40), note: '' }, { subject: L('수학','Toán'), score: '62', date: dAgo(10), note: L('중간고사','Thi giữa kỳ') }],
     } }),
-    huong: mk('huong', 'Lê Thị Hương', 'adult', 't_park', { code: 'HUO12345', data: {
+    huong: mk('huong', 'Lê Thị Hương', 'adult', 't_park', { code: 'HUO12345', track: 'adult', data: {
+      adult: { purpose: 'work', targetLevel: 't4', weeklyHours: 6, focusNote: '', updatedAt: dAgo(10) },
       profile: { name: 'Lê Thị Hương', group: 'adult', services: { study: true, career: true }, school: '', note: L('직무 전환 준비','Chuẩn bị chuyển nghề'), teacherNote: '' },
       goal: { type: 'career', label: L('마케팅 직무 전환','Chuyển sang ngành marketing'), date: dAhead(120), note: '', milestones: [{ text: L('포트폴리오 초안','Bản nháp hồ sơ năng lực'), date: dAhead(40), done: false }] }, consent: { wellbeing: false },
       deep: { holland: [demoRes('holland', [2.2, 3, 4.3, 3.6, 4.4, 2.6])], workvalues: [demoRes('workvalues', [4.6, 2.8, 3.9, 4.4, 3.8, 4.1])], bigfive: [demoRes('bigfive', [4.3, 3.8, 4.4, 3.7, 3.5], ['same'])] },
@@ -85,7 +86,7 @@ function demoSummary(s) { // 서버 summarize 와 같은 규칙
   const validity = Object.values(deep).some((r) => r.v?.length);
   const wellbeing = !!(isStaffRole() && d.consent?.wellbeing && wb && wb.overall < 3);
   const t = demoTeacher(s.id);
-  return { id: s.id, name: s.name, managed: !s.email, group: d.profile?.group || null, streak, week, today: week[6], openTasks: tasks.filter((x) => !x.done).map((x) => x.text).slice(0, 5), doneCount: tasks.filter((x) => x.done).length, openCount: tasks.filter((x) => !x.done).length, riasec: [], quiz: [], deep,
+  return { id: s.id, name: s.name, managed: !s.email, track: s.track || 'student', group: d.profile?.group || null, streak, week, today: week[6], openTasks: tasks.filter((x) => !x.done).map((x) => x.text).slice(0, 5), doneCount: tasks.filter((x) => x.done).length, openCount: tasks.filter((x) => !x.done).length, riasec: [], quiz: [], deep,
     teacher: t ? { id: t.id, name: t.name } : null, awaiting: isStaffRole() && d.messages?.at(-1)?.from === 'learner', lastActive: last, checkinsWeek: (d.checkins || []).filter((c) => c.date >= dk(m)).length, goal: { type: d.goal?.type || 'general', label: d.goal?.label || '', dday },
     intensity: sd === undefined ? null : sd >= 3.8 ? 'loose' : sd >= 3.0 ? 'normal' : 'tight', flags: { endSoon: !!d.profile?.endDate && (d.profile.status || 'active') === 'active' && Math.round((new Date(d.profile.endDate) - new Date(dk())) / 86400000) >= 0 && Math.round((new Date(d.profile.endDate) - new Date(dk())) / 86400000) <= 7, ended: !!d.profile?.endDate && (d.profile.status || 'active') === 'active' && d.profile.endDate < dk(), idle, validity, wellbeing, ddaySoon: dday !== null && dday >= 0 && dday <= 14, lowAtt: (() => { const v = Object.values(d.attendance || {}); return v.length >= 4 && v.filter((x) => x === 'p' || x === 'l').length / v.length < 0.7; })() }, snoozed: (d.profile?.snoozeUntil || '') >= dk(), idleDays: last ? Math.round((new Date(dk()) - new Date(last)) / 86400000) : null, validityTests: Object.entries(deep).filter(([, r]) => r.v?.length).map(([id]) => id),
     status: (d.profile?.snoozeUntil || '') >= dk() ? 'ok' : (idle || validity || wellbeing || (() => { const v = Object.values(d.attendance || {}); return v.length >= 4 && v.filter((x) => x === 'p' || x === 'l').length / v.length < 0.7; })()) ? 'watch' : 'ok',
@@ -105,7 +106,7 @@ function demoApi(path, { method = 'GET', body } = {}) {
     if (!isStaffRole()) { delete d.messages; delete d.counsel; }
     if (!(isStaffRole() && d.consent?.wellbeing) && d.deep) delete d.deep.wellbeing; // 정서웰빙: 동의한 경우에만 강사에게, 보호자에게는 항상 숨김
     const tt = demoTeacher(s.id);
-    return { user: { id: s.id, name: s.name, managed: !s.email, shareCode: isStaffRole() ? s.shareCode : undefined }, data: d, teacher: tt ? { id: tt.id, name: tt.name } : null, canWrite: isStaffRole() };
+    return { user: { id: s.id, name: s.name, managed: !s.email, track: s.track || 'student', shareCode: isStaffRole() ? s.shareCode : undefined, parentToken: (s.track || 'student') === 'adult' ? undefined : s.parentToken }, data: d, teacher: tt ? { id: tt.id, name: tt.name } : null, canWrite: isStaffRole() };
   }
   if ((m = p.match(/^\/api\/students\/([\w-]+)\/data$/)) && method === 'PUT') {
     const s = demo.students[m[1]]; if (!s || !isStaffRole()) demoErr(t('req_failed'));
@@ -125,7 +126,8 @@ function demoApi(path, { method = 'GET', body } = {}) {
   if (p === '/api/students' && method === 'POST') {
     const id = 'n' + Math.random().toString(36).slice(2, 8), code = Math.random().toString(16).slice(2, 10).toUpperCase();
     const tid = demoRole() === 'teacher' ? state.user.id : body.teacherId || null;
-    demo.students[id] = { id, name: body.name, email: null, role: 'learner', shareCode: code, teacherId: tid, data: { profile: { name: body.name, group: body.group || 'high', services: body.services || { study: true, career: true }, school: body.school || '', note: body.note || '', teacherNote: '', orgType: body.orgType || '' }, goal: { type: body.goalType || 'general', label: body.goalLabel || '', date: body.goalDate || '', note: '', milestones: [] }, consent: { wellbeing: true } } };
+    const track = body.track === 'adult' ? 'adult' : body.track === 'student' ? 'student' : (body.group === 'adult' ? 'adult' : 'student');
+    demo.students[id] = { id, name: body.name, email: null, role: 'learner', track, shareCode: code, teacherId: tid, data: { profile: { name: body.name, track, group: track === 'adult' ? 'adult' : body.group || 'high', services: body.services || { study: true, career: true }, school: body.school || '', note: body.note || '', teacherNote: '', orgType: body.orgType || '' }, goal: { type: body.goalType || 'general', label: body.goalLabel || '', date: body.goalDate || '', note: '', milestones: [] }, ...(track === 'adult' ? { adult: { purpose: 'topik', targetLevel: 't3', weeklyHours: 5, focusNote: '', updatedAt: dk() } } : {}), consent: { wellbeing: true } } };
     return { id, shareCode: code };
   }
   if ((m = p.match(/^\/api\/students\/([\w-]+)$/)) && method === 'DELETE') { delete demo.students[m[1]]; return { ok: true }; }
@@ -157,11 +159,40 @@ function demoApi(path, { method = 'GET', body } = {}) {
   return undefined;
 }
 
+// 미리보기: 학생 트랙 / 성인 트랙을 바로 체험한다. 서버 없이 이 브라우저 상태에만 샘플을 채운다.
+function demoTrack(track) {
+  flush();
+  const adm = track === 'adult';
+  state.user = null; state.token = null; state.viewAs = null; state.ro = false; state.trial = false; state.authMode = 'login';
+  dirty.clear(); loadData({});
+  state.enterTrack = adm ? 'adult' : 'student';
+  state.profile = { name: L('체험 학습자', 'Học viên mẫu'), track: adm ? 'adult' : 'student', group: adm ? 'adult' : 'high', grade: adm ? '' : 'm2', services: { study: true, career: true }, school: adm ? '' : L('한빛중학교', 'THCS Hanbit'), note: '', teacherNote: '' };
+  state.log = demoLog([35, 25, 45, 0, 30, 20, 40]);
+  state.checkins = [0, 1, 3].map((n) => ({ date: dAgo(n), time: '19:20' }));
+  state.goal = adm
+    ? { type: 'abroad', label: 'TOPIK 4급', date: dAhead(60), note: '', milestones: [] }
+    : { type: 'school', label: L('기말고사', 'Thi cuối kỳ'), date: dAhead(12), note: '', milestones: [] };
+  state.tasks = adm
+    ? [{ text: L('어휘 30개 암기', 'Học 30 từ vựng'), done: true }, { text: L('듣기 15분', 'Nghe 15 phút'), done: false }, { text: L('쓰기 일기 1편', 'Viết nhật ký 1 bài'), done: false }]
+    : [{ text: L('수학 오답노트', 'Sổ lỗi sai môn Toán'), done: false }, { text: L('영어 단어 30개', '30 từ tiếng Anh'), done: true }];
+  state.schedule = adm
+    ? [blk(0, 19, 20, L('어휘', 'Từ vựng'), COLS[0]), blk(2, 19, 21, L('듣기·말하기', 'Nghe · nói'), COLS[1]), blk(4, 20, 21, L('쓰기', 'Viết'), COLS[3])]
+    : [blk(1, 19, 20, L('수학', 'Toán'), COLS[0]), blk(3, 20, 21, L('영어', 'Tiếng Anh'), COLS[1])];
+  state.weekplan = adm
+    ? [{ subject: L('어휘', 'Từ vựng'), kind: 'self', detail: L('매일 30개', 'Mỗi ngày 30 từ'), days: ['green', 'green', 'yellow', '', '', '', ''] }, { subject: L('듣기', 'Nghe'), kind: 'self', detail: L('뉴스 15분', 'Tin tức 15 phút'), days: ['green', 'red', '', '', '', '', ''] }]
+    : [{ subject: L('수학', 'Toán'), kind: 'school', detail: L('문제집 20쪽', 'Sách bài tập trang 20'), days: ['green', 'yellow', '', '', '', '', ''] }];
+  state.quiz = adm ? [{ date: dAgo(2), subject: L('어휘', 'Từ vựng'), score: 8, total: 10 }] : [];
+  state.adult = adm ? { purpose: 'topik', targetLevel: 't4', weeklyHours: 6, focusNote: '', updatedAt: dAgo(3) } : clone(DEFAULTS.adult);
+  state.klt = adm ? [{ id: 'demo-klt', date: dAgo(9), at: dAgo(9) + 'T19:30:00Z', level: 't2', asked: 16, correct: 11, classId: 'elementary', strands: [{ id: 'hangul', level: 't3' }, { id: 'vocab', level: 't2' }, { id: 'grammar', level: 't1' }, { id: 'conv', level: 't2' }], weaknesses: ['grammar'], strengths: ['hangul'], complete: true, truncated: false }] : [];
+  state.exam = adm ? [] : [{ id: 'demo-exam', date: dAgo(5), at: dAgo(5) + 'T18:00:00Z', subject: 'math', startGrade: 'm2', asked: 14, correct: 10, reached: 'm1', rootGap: '', breakPoints: [], fails: [], recommendations: [], strands: [], truncated: false }];
+  state.tab = 'home'; render(); scrollTo(0, 0);
+}
+
 // 데모 역할 전환 (학습자 = 실제 로컬 데이터, 나머지 = 샘플 데이터)
 function demoSwitch(role) {
   flush();
   if (role === 'landing') { state.user = null; state.token = null; state.viewAs = null; state.ro = false; state.trial = false; state.authMode = 'login'; state.tab = 'home'; clearLocal(); }
-  else if (role === 'learner') { state.user = null; state.token = null; state.viewAs = null; state.ro = false; SYNC.forEach((k) => { state[k] = normalize(k, store.get(k, null)); }); state.tab = 'home'; }
+  else if (role === 'learner') { state.user = null; state.token = null; state.viewAs = null; state.ro = false; state.enterTrack = state.enterTrack || (state.profile?.track || 'student'); SYNC.forEach((k) => { state[k] = normalize(k, store.get(k, null)); }); state.tab = 'home'; }
   else {
     state.viewAs = null; state.ro = false; loadData({}); state.token = 'demo';
     state.user = role === 'teacher' ? { id: 't_kim', name: L('김하리 강사','Cô Kim Hari'), role: 'teacher' } : role === 'admin' ? { id: 't_admin', name: L('관리자(마스터)','Quản trị viên'), role: 'admin' } : { id: 'g1', name: L('Mai 어머니','Mẹ của Mai'), role: 'guardian' };

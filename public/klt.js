@@ -28,6 +28,7 @@ function renderKltHome(app) {
   const history = kltHistory();
   app.innerHTML = `<div class="card"><h2>${t('kl_title')}</h2><p class="sub">${t('kl_sub')}</p>
       <div class="chips">${cur.strandIds.map((s) => `<span class="tag">${esc(kStrand(s).ko)}${lang === 'ko' ? `<span class="sub"> · ${esc(kStrand(s).vi)}</span>` : ''}</span>`).join('')}</div>
+      ${isAdult() ? `<div class="kv"><span>${t('adult_purpose')}</span><b>${purposeLabel(adultGoal().purpose)}</b></div><div class="kv"><span>${t('adult_target')}</span><b>${adultLevelLabel(adultGoal().targetLevel)}</b></div>` : ''}
       <p class="sub" style="margin-top:10px">${t('kl_levels')}</p>
       <p class="sub">${t('kl_note')}</p>
       <div class="actions"><button class="primary" id="klstart">${state.viewAs ? t('kl_teacher_run') : t('kl_start')}</button><span class="sub">${t('kl_questions')}</span></div>
@@ -193,7 +194,7 @@ function kltRecordCard(rec, { compact } = {}) {
 function renderKltResult(app) {
   const rec = kl.records[kl.records.length - 1] || kl.records[0];
   const res = kl.result;
-  const extra = res ? `<div class="card"><p class="sub">${esc(lang === 'vi' ? res.summary.vi : res.summary.ko)}</p><p class="sub">${esc(t('kl_summary_note'))}</p></div>` : '';
+  const extra = res ? `<div class="card"><p class="sub">${esc(lang === 'vi' ? res.summary.vi : res.summary.ko)}</p><p class="sub">${esc(t(isAdult() ? 'kl_summary_note_adult' : 'kl_summary_note'))}</p></div>` : '';
   app.innerHTML = `<div class="card"><h2>${t('kl_this_run')}</h2><div class="actions"><button id="klhome">${t('kl_back')}</button><button class="primary" id="klagain">${t('kl_again')}</button></div>${kl.local ? `<p class="sub">${t('kl_local_note')}</p>` : ''}</div>
     ${extra}${rec ? kltRecordCard(rec) : ''}`;
   $('#klhome').onclick = () => { kl.mode = 'home'; render(); scrollTo(0, 0); };

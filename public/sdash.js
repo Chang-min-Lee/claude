@@ -35,8 +35,11 @@ const deltaTag = (a, b, unitStr = '') => (a === null || b === null ? '' : `<span
 
 function renderSdash(app) {
   if (!roster.loaded && !roster.loading) loadRoster();
+  const adult = isAdult();
   const me = rosterOf(state.viewAs.id), p = state.profile, n = ddayOf(state.goal.date), prog = progressPct(), inten = intensityOf(), it = interpret();
+  const ad = state.adult || DEFAULTS.adult;
   const org = p.orgType, chips = [
+    `<span class="tag strong">${trackLabel(adult ? 'adult' : 'student')}</span>`,
     `<span class="tag strong">${t('gt_' + state.goal.type)}</span>`, org ? `<span class="tag">${t('ot_' + org)}</span>` : '', p.className ? `<span class="tag">${esc(p.className)}</span>` : '',
     p.seat ? `<span class="tag">${t('cafe_seat')} ${esc(p.seat)}</span>` : '', p.endDate ? `<span class="tag ${p.endDate && daysUntil(p.endDate) <= 7 ? 'weak' : ''}">${t('per_end')} ${esc(p.endDate)} · ${periodHint(p.endDate)}</span>` : '', (p.services || {}).study !== false ? `<span class="tag">✓ ${t('svc_study')}</span>` : '', (p.services || {}).career !== false ? `<span class="tag">✓ ${t('svc_career')}</span>` : '',
   ].join('');
@@ -53,7 +56,7 @@ function renderSdash(app) {
     : org === 'consultant' ? `<div class="kv"><span>${t('sd_sessions')}</span><b>${state.counsel.length}</b></div><div class="kv"><span>${t('ns_label')}</span><b>${esc(p.nextSession || '-')}</b></div><div class="kv"><span>${t('sd_diag_rounds')}</span><b>${diagRounds().length}</b></div>`
     : `<div class="kv"><span>${t('sd_goal_prep')}</span><b>${n === null ? '-' : ddayText(n)}</b></div><div class="kv"><span>${t('sd_week_time')}</span><b>${unit('unit_min', week)}</b></div><div class="kv"><span>${t('rep_checkin_lbl')}</span><b>${checkinsThisWeek()}</b></div>`;
   const pace = n === null ? '' : n < 0 ? t('sd_pace_over') : n <= 14 && (prog === null || prog < 70) ? t('sd_pace_slow') : t('sd_pace_ok');
-  app.innerHTML = `<div class="sdhead"><h1>${t('sd_title')}</h1><p class="sub">${t('sd_sub')}</p><div>${chips}</div></div>
+  app.innerHTML = `<div class="sdhead"><h1>${adult ? t('sd_title_adult') : t('sd_title')}</h1><p class="sub">${adult ? t('adult_home_sub') : t('sd_sub')}</p><div>${chips}</div></div>
     <div class="beforeafter"><div class="ba before"><small>${t('sd_before')}</small><p>${esc(before) || `<span class="sub">${t('sd_before_empty')}</span>`}</p></div><span class="arr">→</span><div class="ba after"><small>${t('sd_after')}</small><p>${esc(after) || `<span class="sub">${t('sd_after_empty')}</span>`}</p></div></div>
     <div class="tiles4">
       <div class="tile"><small>${t('sd_progress')}</small><b>${prog === null ? '-' : prog + '%'}</b>${prog !== null ? `<div class="bar"><i style="width:${prog}%"></i></div>` : ''}</div>
@@ -67,9 +70,9 @@ function renderSdash(app) {
         <div class="kv"><span>${t('sd_test_avg')}</span><b>${cmp.test.me === null ? '-' : cmp.test.me.toFixed(1)} ${deltaTag(cmp.test.me, cmp.test.avg)}</b></div><p class="sub">${t('sd_peer_avg', { n: cmp.n, v: cmp.test.avg === null ? '-' : cmp.test.avg.toFixed(1) })}</p>` : `<p class="sub">${roster.loading ? t('loading') : t('sd_peer_few', { n: cmp ? cmp.n : 0 })}</p>`}</div>
       <div class="card"><h2>${t('sd_model')}${org ? ` <span class="sub">${t('ot_' + org)}</span>` : ''}</h2>${modelBox}</div></div>
     <div class="card"><h2>${t('sd_trend')}</h2>${weeklyTrendSvg()}<p class="sub">${t('sd_trend_help')}</p></div>
-    <div class="card"><h2>${t('ex_title')}</h2>${examRowsHtml()}<div class="actions"><button data-sdgo="exam">${t('ex_open_result')}</button></div></div>
-    <div class="card"><h2>${t('kl_title')}</h2>${kltRowsHtml()}<div class="actions"><button data-sdgo="klt">${t('kl_detail')}</button></div></div>
-    <div class="card"><h2>${t('sd_shortcuts')}</h2><div class="actions"><button data-sdgo="report">${t('tab_report')}</button><button data-sdgo="counsel">${t('tab_counsel')}</button><button data-sdgo="tests">${t('tab_tests')}</button><button data-sdgo="input">${t('tab_input')}</button><button data-sdgo="messages">${t('tab_messages')}</button></div></div>`;
+    <div class="card"><h2>${t('kl_title')}</h2>${kltRowsHtml()}${adult ? `<div class="kv"><span>${t('adult_purpose')}</span><b>${purposeLabel(ad.purpose)}</b></div><div class="kv"><span>${t('adult_target')}</span><b>${adultLevelLabel(ad.targetLevel)}</b></div><div class="kv"><span>${t('adult_hours')}</span><b>${ad.weeklyHours}${t('adult_hours_unit')}</b></div>` : ''}<div class="actions"><button data-sdgo="klt">${t('kl_detail')}</button></div></div>
+    ${adult ? '' : `<div class="card"><h2>${t('ex_title')}</h2>${examRowsHtml()}<div class="actions"><button data-sdgo="exam">${t('ex_open_result')}</button></div></div>`}
+    <div class="card"><h2>${t('sd_shortcuts')}</h2><div class="actions"><button data-sdgo="report">${t('tab_report')}</button><button data-sdgo="counsel">${t('tab_counsel')}</button>${adult ? '' : `<button data-sdgo="tests">${t('tab_tests')}</button>`}<button data-sdgo="input">${t('tab_input')}</button><button data-sdgo="messages">${t('tab_messages')}</button></div></div>`;
   app.querySelectorAll('[data-sdgo]').forEach((b) => (b.onclick = () => { state.tab = b.dataset.sdgo; render(); scrollTo(0, 0); }));
 }
 const interpretationsFor = (l) => (typeof interventions === 'function' ? interventions(l) : []);

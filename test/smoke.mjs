@@ -335,6 +335,42 @@ const run = async () => {
   eq((await get('/api/klt/session/' + k2.json.session.id, { token: dTok })).json?.question?.nodeId, k2.json.question.nodeId, 'klt session resume');
   eq((await get('/api/klt/session/' + d2.json.session.id, { token: dTok })).status, 404, 'klt ignores diag sessions');
 
+  // 14.10 학습 트랙(학생/성인) 분리: 계정 트랙 · 성인 학습 설정 · 학년/학부모 숨김 · 트랙별 API
+  //   (로컬 dev 는 모든 요청이 같은 IP 로 보여 인증 요청은 20회에서 429 가 되므로, 새 가입 대신 트랙 전환·강사 등록으로 확인한다)
+  const aTok = dTok;
+  const swA = await post('/api/track', { track: 'adult' }, { token: aTok });
+  eq(swA.status, 200, 'switch track to adult 200');
+  eq(swA.json?.track, 'adult', 'switch track returns adult');
+  eq((await get('/api/me', { token: aTok })).json?.user?.track, 'adult', 'me reports adult track');
+  const aPut = await put('/api/data', { data: { profile: { name: '진단학생', group: 'adult', grade: 'm2', parentName: 'Mẹ' }, adult: { purpose: 'work', targetLevel: 't5', weeklyHours: 7 } } }, { token: aTok });
+  eq(aPut.status, 200, 'adult data saved');
+  const aMe = (await get('/api/me', { token: aTok })).json;
+  eq(aMe?.data?.adult?.purpose, 'work', 'adult purpose stored in D1');
+  eq(aMe?.data?.adult?.targetLevel, 't5', 'adult target level stored in D1');
+  eq(aMe?.data?.profile?.grade, undefined, 'adult: grade hidden from API');
+  eq(aMe?.data?.profile?.parentName, undefined, 'adult: parent fields hidden from API');
+  const aDiag = await post('/api/diag/start', { subject: 'math', startGrade: 'm1' }, { token: aTok });
+  eq(aDiag.status, 403, 'adult: grade diagnostic blocked');
+  ok(/성인 트랙/.test(aDiag.json?.error || ''), 'adult: diag blocked with adult message', aDiag.json);
+  ok(/người lớn/.test((await post('/api/diag/start', { subject: 'math', startGrade: 'm1' }, { token: aTok, lang: 'vi' })).json?.error || ''), 'adult: diag blocked in Vietnamese too');
+  eq((await post('/api/klt/start', {}, { token: aTok })).status, 200, 'adult: korean level test allowed');
+  eq((await post('/api/track', { track: 'nope' }, { token: aTok })).status, 400, 'bad track 400');
+  const swS = await post('/api/track', { track: 'student' }, { token: aTok });
+  eq(swS.json?.track, 'student', 'switch back to student');
+  eq((await post('/api/diag/start', { subject: 'math', startGrade: 'm1' }, { token: aTok })).status, 200, 'student track: diagnostic allowed again');
+  const adultStu = await post('/api/students', { name: 'Hương', track: 'adult', purpose: 'study', targetLevel: 't4' }, { token: teacher });
+  eq(adultStu.status, 200, 'teacher creates adult learner');
+  const aOne = await get('/api/students/' + adultStu.json.id, { token: teacher });
+  eq(aOne.json?.user?.track, 'adult', 'adult learner track stored in D1');
+  eq(aOne.json?.data?.adult?.purpose, 'study', 'adult learner purpose stored in D1');
+  eq(aOne.json?.user?.parentToken, undefined, 'adult learner has no parent link');
+  const aDash = await get('/api/dashboard?today=' + today, { token: teacher });
+  eq(aDash.json?.learners?.find((l) => l.id === adultStu.json.id)?.track, 'adult', 'dashboard marks adult track');
+  eq((await post(`/api/students/${adultStu.json.id}/parent-link`, {}, { token: teacher })).status, 400, 'adult learner: no parent link');
+  const kidStu = await post('/api/students', { name: '학생2', group: 'high' }, { token: teacher });
+  eq((await get('/api/students/' + kidStu.json.id, { token: teacher })).json?.user?.track, 'student', 'student learner defaults to student track');
+  eq((await post(`/api/students/${kidStu.json.id}/parent-link`, {}, { token: teacher })).status, 200, 'student learner: parent link allowed');
+
   // 15. 속도 제한: 같은 IP 로 21번째 인증 요청은 429.
   //     로컬 dev 에서는 모든 요청이 같은 IP 로 보이므로(cf-connecting-ip), 이 검사는 한 번만 돌릴 수 있다.
   //     TEST_RATE_LIMIT=1 일 때만 실행한다(배포본에서 반복 실행하면 15분간 로그인이 막힌다).

@@ -3,6 +3,34 @@ const PREVIEW = false; // 미리보기 빌드에서만 true (서버 없이 동�
 const GROUPS = { elementary: { kid: true }, middle: {}, high: {}, college: {}, adult: {} };
 const groupLabel = (g) => t('g_' + g);
 const levelLabel = (g) => t('lv_' + g);
+// ---- 학습 트랙(학생 student / 성인 adult) ----
+// 학생: 초1~고3 교과 진단고사·학년·학부모 리포트 / 성인: 한국어 레벨테스트(TOPIK)·학습 목적·목표 급수.
+// 계정은 서버(user.track), 로그인 전 체험은 프로필(profile.track)에 남긴다. 값이 없으면 학생
+// 역호환: 트랙 정보가 없는 옛 계정은 나이 구분(group)으로 추정한다.
+const TRACK_IDS = ['student', 'adult'];
+const TRACK_LABEL = { student: 'track_student', adult: 'track_adult' };
+const TRACK_DESC = { student: 'track_student_desc', adult: 'track_adult_desc' };
+const ADULT_PURPOSES = ['topik', 'study', 'work', 'daily', 'other'];
+const PURPOSE_LABEL = { topik: 'ap_topik', study: 'ap_study', work: 'ap_work', daily: 'ap_daily', other: 'ap_other' };
+const PURPOSE_GUIDE = { topik: 'adult_guide_topik', study: 'adult_guide_study', work: 'adult_guide_work', daily: 'adult_guide_daily', other: 'adult_guide_other' };
+const GRADES_12 = ['e1', 'e2', 'e3', 'e4', 'e5', 'e6', 'm1', 'm2', 'm3', 'h1', 'h2', 'h3'];
+const gradeName = (g) => { const i = GRADES_12.indexOf(g); return i < 0 ? '' : `${Math.floor(i / 6) ? (i < 9 ? '중' : '고') : '초'}${(i % 6) + 1}`; };
+const trackLabel = (tr) => t(TRACK_LABEL[tr] || 'track_student');
+const purposeLabel = (p) => t(PURPOSE_LABEL[p] || 'ap_topik');
+const trackOf = () => {
+  const acct = state.viewAs ? state.viewAs.track : state.user?.role === 'learner' ? state.user?.track : '';
+  const tr = acct || state.profile?.track || '';
+  if (TRACK_IDS.includes(tr)) return tr;
+  if (state.profile?.group === 'adult') return 'adult'; // 옛 계정 하위 호환(나이 구분이 성인이면 성인 트랙)
+  return 'student';
+};
+const isAdult = () => trackOf() === 'adult';
+const GROUP_OF_GRADE = { e1: 'elementary', e2: 'elementary', e3: 'elementary', e4: 'elementary', e5: 'elementary', e6: 'elementary', m1: 'middle', m2: 'middle', m3: 'middle', h1: 'high', h2: 'high', h3: 'high' };
+// 트랙에 맞는 나이 구분: 성인은 adult, 학생은 원래 구분(성인이었으면 학년에서 되살린다)
+const groupForTrack = (track, prof) => (track === 'adult' ? 'adult' : prof?.group && prof.group !== 'adult' ? prof.group : GROUP_OF_GRADE[prof?.grade] || 'high');
+const adultGoal = () => state.adult || { purpose: 'topik', targetLevel: 't3', weeklyHours: 5, focusNote: '' };
+const adultLevels = () => (typeof KLT_DATA !== 'undefined' && KLT_DATA.curriculum ? KLT_DATA.curriculum.levels : []);
+const adultLevelLabel = (id) => { const L = adultLevels().find((x) => x.id === id); return L ? (lang === 'vi' ? `${L.label} · ${L.vi}` : `${L.label} · ${L.ko}`) : '-'; };
 const R = () => C().riasec;
 const Q = () => C().questions;
 const REVIEW = '__review__'; // 복습 기록의 과목 표시(언어 독립)
@@ -32,12 +60,13 @@ const DEFAULTS = {
   attendance: {}, // 출결(강사 기록) 날짜 → p/l/a/e
   intake: { concern: '', goal: '', strengths: '', interests: '', habits: '', background: '' }, // 초기 상담 문진
   career: { job: '', industry: '', years: 0, target: '', targetIndustry: '', skills: [], motive: '', constraints: '' }, jobs: [], // 성인·대학생 커리어
+  adult: { purpose: 'topik', targetLevel: 't3', weeklyHours: 5, focusNote: '' }, // 성인 트랙 학습 목적·목표 급수
   messages: [], counsel: [], // 서버가 관리(POST 전용) — 화면에서는 읽기만
 };
 const SERVER_KEYS = ['messages', 'counsel', 'exam', 'klt'];
 const SYNC = Object.keys(DEFAULTS).filter((k) => !SERVER_KEYS.includes(k)); // 저장(PUT) 대상
 const LOAD_KEYS = Object.keys(DEFAULTS);
-const normalize = (k, v) => (v === null || v === undefined ? clone(DEFAULTS[k]) : (['goal', 'consent', 'intake', 'career'].includes(k) ? { ...DEFAULTS[k], ...v } : v));
+const normalize = (k, v) => (v === null || v === undefined ? clone(DEFAULTS[k]) : (['goal', 'consent', 'intake', 'career', 'adult'].includes(k) ? { ...DEFAULTS[k], ...v } : v));
 
 let state = { token: store.get('token', null), user: null, tab: 'home', sub: { plan: 'schedule', report: 'comp' }, viewAs: null, ro: false, notice: null };
 LOAD_KEYS.forEach((k) => { state[k] = normalize(k, SERVER_KEYS.includes(k) ? null : store.get(k, null)); });
@@ -83,7 +112,12 @@ async function afterAuth(res) {
   if (role === 'guardian') { loadData({}); state.tab = 'dash'; return; }
   if (role === 'teacher' || role === 'admin') { loadData({}); state.tab = 'roster'; if (typeof roster !== 'undefined') roster.loaded = false; return; }
   const me = await api('/api/me'); state.myTeacher = me.teacher || null;
-  if (me.data.profile) { dirty.clear(); loadData(me.data, true); } else { SYNC.forEach((k) => dirty.add(k)); schedulePush(); } // 서버에 데이터가 없으면 이 기기 데이터를 올림
+  state.enterTrack = me.user.track || state.enterTrack;
+  if (me.data.profile) { dirty.clear(); loadData(me.data, true); } else { // 가입 직후: 고른 트랙에 맞는 기본 프로필을 만든다
+    const adult = (me.user.track || 'student') === 'adult';
+    state.profile = { name: me.user.name, track: adult ? 'adult' : 'student', group: adult ? 'adult' : 'high', grade: '', services: { study: true, career: true }, school: '', note: '', teacherNote: '' };
+    SYNC.forEach((k) => dirty.add(k)); schedulePush();
+  }
   state.tab = 'home';
 }
 async function poll() { // 다른 기기·강사가 바꾼 내용을 가져온다 (입력 중이면 화면은 건드리지 않음)
@@ -168,7 +202,9 @@ const ICONS = {
 };
 const icon = (k) => `<svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[k] || ''}</svg>`;
 const tabBadge = (k) => (typeof unreadCount === 'function' && k === 'messages' ? unreadCount() : 0);
-function tabOk(tab) { // 가입한 서비스(학습관리/진로컨설팅)에 따라 탭을 숨김
+function tabOk(tab) { // 가입한 서비스(학습관리/진로컨설팅)와 학습 트랙에 따라 탭을 숨김
+  if (tab === 'exam' && isAdult()) return false; // 성인 트랙: 학년(초1~고3) 진단고사 없음
+  if (tab === 'klt' && !isAdult()) return false; // 학생 트랙: 한국어(TOPIK) 레벨테스트 메뉴 숨김
   const sv = state.profile?.services || {};
   if (['study', 'plan', 'quiz'].includes(tab)) return sv.study !== false;
   if (tab === 'tests') return sv.career !== false;
@@ -221,17 +257,26 @@ function enterAs(entry, mode) {
   if (PREVIEW && mode === 'login') { state.trial = entry === 'learner'; return demoSwitch(entry); } // 미리보기: 로그인 버튼이 곧바로 샘플 화면으로 들어간다
   state.trial = false; state.authMode = mode; state.tab = 'account'; render(); scrollTo(0, 0);
 }
+// 학습 트랙을 고른다(체험·가입·온보딩 공통). PREVIEW 에서는 해당 트랙 샘플 화면으로 바로 들어간다.
+function chooseTrack(track) {
+  state.enterTrack = track;
+  if (PREVIEW) return demoTrack(track);
+  state.trial = true; state.tab = 'home'; state.authMode = 'login'; render(); scrollTo(0, 0);
+}
 function guestNav() {
   const on = (k, m) => state.tab === 'account' && !state.trial && (state.entry || 'learner') === k && (state.authMode || 'login') === m ? 'on' : '';
   const nav = $('#nav');
-  nav.innerHTML = `<div class="navlabel">${t('side_login')}</div>
+  nav.innerHTML = `<div class="navlabel">${t('track_choose')}</div>
+    ${TRACK_IDS.map((tr) => `<button data-track="${tr}" class="${(state.enterTrack || 'student') === tr && state.trial ? 'on' : ''}">${icon(tr === 'adult' ? 'klt' : 'exam')}<span>${trackLabel(tr)}</span></button>`).join('')}
+    <div class="navlabel">${t('side_login')}</div>
     ${['learner', 'guardian', 'teacher', 'admin'].map((k) => `<button data-en="${k}:login" class="${on(k, 'login')}">${icon(ENTRY_IC[k])}<span>${t('ent_' + k)}</span></button>`).join('')}
     <div class="navlabel">${t('side_new')}</div>
     <button data-en="learner:signup" class="${on('learner', 'signup')}">${icon('register')}<span>${t('auth_tab_signup')}</span></button>
     <button data-en="learner:claim" class="${on('learner', 'claim')}">${icon('input')}<span>${t('auth_tab_claim')}</span></button>
     <button data-trial="1" class="${state.trial ? 'on' : ''}">${icon('home')}<span>${t('side_trial')}</span></button>`;
   nav.querySelectorAll('[data-en]').forEach((b) => { const [e, m] = b.dataset.en.split(':'); b.onclick = () => enterAs(e, m); });
-  nav.querySelector('[data-trial]').onclick = () => { state.trial = true; state.tab = 'home'; render(); scrollTo(0, 0); };
+  nav.querySelectorAll('[data-track]').forEach((b) => (b.onclick = () => chooseTrack(b.dataset.track)));
+  nav.querySelector('[data-trial]').onclick = () => { state.trial = true; state.tab = 'home'; if (!state.profile) state.enterTrack = state.enterTrack || 'student'; render(); scrollTo(0, 0); };
 }
 // 로그인한 사람: 사이드바 아래에 이름·역할·로그아웃
 async function doLogout() {
@@ -245,13 +290,16 @@ function sideUser() {
   el.innerHTML = `<span class="av">${esc((state.user.name || '?').slice(0, 1))}</span><span class="who"><b>${esc(state.user.name)}</b><small>${t('role_' + state.user.role)}</small></span><button id="sidelogout" type="button" title="${t('btn_logout')}" aria-label="${t('btn_logout')}">${t('btn_logout')}</button>`;
   $('#sidelogout').onclick = doLogout;
 }
-// 처음 화면: 한눈에 보이는 소개
+// 처음 화면: 한눈에 보이는 소개 + 학습 트랙 선택
 function renderLanding(app) {
   const who = [['learner', 'land_l_t', 'land_l_d'], ['teacher', 'land_s_t', 'land_s_d'], ['guardian', 'land_p_t', 'land_p_d']];
   app.innerHTML = `<div class="landing"><h1>${esc(orgName())}</h1><p class="lead">${t('land_tagline')}</p>
+    <h2 class="trackq">${t('track_choose')}</h2>
+    <div class="trackpick">${TRACK_IDS.map((tr) => `<button class="trackcard ${tr}" data-track="${tr}"><span class="ei">${icon(tr === 'adult' ? 'klt' : 'exam')}</span><b>${trackLabel(tr)}</b><small>${t(TRACK_DESC[tr])}</small><span class="go">${tr === 'adult' ? t('track_trial_adult') : t('track_trial_student')} →</span></button>`).join('')}</div>
     <ul class="lpoints">${[1, 2, 3].map((i) => `<li><span class="n">${i}</span>${t('land_b' + i)}</li>`).join('')}</ul>
     <div class="lwho">${who.map(([k, ti, d]) => `<div class="lcard"><span class="ei">${icon(ENTRY_IC[k])}</span><b>${t(ti)}</b><small>${t(d)}</small></div>`).join('')}</div>
     <p class="lhint">${t('land_hint')}</p></div>`;
+  app.querySelectorAll('[data-track]').forEach((b) => (b.onclick = () => chooseTrack(b.dataset.track)));
 }
 // 제목(로고)을 누르면 홈으로: 로그아웃 상태는 시작 화면, 로그인 상태는 각자의 첫 화면
 function goHome() {
@@ -263,22 +311,64 @@ function goHome() {
   render(); scrollTo(0, 0);
 }
 function renderOnboarding(app) {
+  const tr = state.enterTrack || state.profile?.track || (isAdult() ? 'adult' : 'student');
+  const student = tr !== 'adult';
   app.innerHTML = `${PREVIEW ? '' : `<button id="backland">${t('btn_back')}</button>`}<div class="card"><h2>${t('onb_hello')}</h2>
     <p class="sub">${t('onb_intro')}</p>
-    <label>${t('onb_name')}<input type="text" id="name" maxlength="20" placeholder="${t('onb_name_ph')}"></label><br><br>
-    <label>${t('onb_iam')}<select id="group">${Object.keys(GROUPS).map((k) => `<option value="${k}">${groupLabel(k)}</option>`).join('')}</select></label><br><br>
+    <label>${t('onb_name')}<input type="text" id="name" maxlength="20" placeholder="${t('onb_name_ph')}" value="${esc(state.profile?.name || '')}"></label><br><br>
+    <label>${t('onb_track')}<div class="chips">${TRACK_IDS.map((k) => `<button type="button" class="chipbtn ${k === tr ? 'on' : ''}" data-tr="${k}">${trackLabel(k)}</button>`).join('')}</div></label><br>
+    ${student
+      ? `<label>${t('onb_iam')}<select id="group">${['elementary', 'middle', 'high', 'college', 'adult'].map((k) => `<option value="${k}" ${k === (state.profile?.group && state.profile.group !== 'adult' ? state.profile.group : 'high') ? 'selected' : ''}>${groupLabel(k)}</option>`).join('')}</select></label><br><br>
+         <label>${t('onb_grade')}<select id="grade"><option value="">${t('none')}</option>${GRADES_12.map((g) => `<option value="${g}" ${g === state.profile?.grade ? 'selected' : ''}>${gradeName(g)}</option>`).join('')}</select></label><br><br>`
+      : `<label>${t('onb_purpose')}<select id="purpose">${ADULT_PURPOSES.map((p) => `<option value="${p}" ${p === adultGoal().purpose ? 'selected' : ''}>${purposeLabel(p)}</option>`).join('')}</select></label><br><br>
+         <label>${t('onb_target')}<select id="target">${(KLT_DATA?.curriculum?.levels || []).map((L) => `<option value="${L.id}" ${L.id === adultGoal().targetLevel ? 'selected' : ''}>${L.label}${lang === 'vi' ? ' · ' + L.vi : ''}</option>`).join('')}</select></label><br><br>`}
     <button class="primary" id="start">${t('onb_start')}</button>
     <p class="sub">${t('onb_local_note')}</p>
     ${PREVIEW ? '' : `<p>${t('onb_have_account')} <button id="tologin">${t('onb_login_signup')}</button></p>`}</div>`;
   if (!PREVIEW) { $('#tologin').onclick = () => { state.tab = 'account'; state.authMode = 'login'; render(); }; $('#backland').onclick = () => { state.trial = false; render(); }; }
+  app.querySelectorAll('[data-tr]').forEach((b) => (b.onclick = () => { state.enterTrack = b.dataset.tr; render(); }));
   $('#start').onclick = () => {
-    state.profile = { name: $('#name').value.trim() || t('friend'), group: $('#group').value, services: { study: true, career: true }, school: '', note: '', teacherNote: '' };
+    const name = $('#name').value.trim() || t('friend');
+    if (student) {
+      state.profile = { name, track: 'student', group: $('#group').value, grade: $('#grade').value, services: { study: true, career: true }, school: '', note: '', teacherNote: '' };
+    } else {
+      state.profile = { name, track: 'adult', group: 'adult', grade: '', services: { study: true, career: true }, school: '', note: '', teacherNote: '' };
+      state.adult = { ...clone(DEFAULTS.adult), purpose: $('#purpose').value, targetLevel: $('#target').value, updatedAt: today() };
+      save('adult');
+    }
     save('profile'); render();
   };
 }
 
 // ---- 홈 ----
+// 계정 화면: 학습 트랙 확인·전환 (학생 ↔ 성인). 학년·학부모 값은 지우지 않고 숨기기만 한다.
+function trackCard() {
+  const tr = trackOf(), ad = adultGoal();
+  return `<div class="card"><h2>${t('onb_track')}</h2>
+    <div class="chips"><span class="tag strong">${trackLabel(tr)}</span></div>
+    <p class="sub">${t(TRACK_DESC[tr])}</p>
+    ${tr === 'adult' ? `<div class="kv"><span>${t('adult_purpose')}</span><b>${purposeLabel(ad.purpose)}</b></div>
+      <div class="kv"><span>${t('adult_target')}</span><b>${adultLevelLabel(ad.targetLevel)}</b></div>` : ''}
+    <div class="actions"><button id="trswitch">${t('track_switch')}</button></div><p class="sub" id="trmsg"></p></div>`;
+}
+function bindTrackCard() {
+  const b = $('#trswitch'); if (!b) return;
+  b.onclick = async () => {
+    if (!confirm(t('track_switch_confirm'))) return;
+    const next = trackOf() === 'adult' ? 'student' : 'adult';
+    try {
+      if (state.token && !PREVIEW) { const r = await api('/api/track', { method: 'POST', body: { track: next } }); state.user = { ...state.user, track: r.track }; }
+      state.enterTrack = next;
+      state.profile = { ...(state.profile || {}), track: next, group: groupForTrack(next, state.profile) };
+      if (next === 'adult' && !state.adult) state.adult = clone(DEFAULTS.adult);
+      save('profile'); save('adult');
+      state.tab = 'account'; render(); if ($('#trmsg')) $('#trmsg').textContent = t('track_saved');
+    } catch (e) { if ($('#trmsg')) $('#trmsg').textContent = e.message; }
+  };
+}
+
 function renderHome(app) {
+  if (isAdult()) return renderHomeAdult(app); // 성인 트랙: 한국어 레벨테스트 중심 홈
   const g = state.profile.group, kid = GROUPS[g].kid;
   const open = state.tasks.filter((x) => !x.done).length, mins = state.log[today()] || 0;
   const n = ddayOf(state.goal.date), ci = state.checkins.find((c) => c.date === today());
@@ -309,6 +399,81 @@ function renderHome(app) {
     </div></div>
     ${state.viewAs ? '' : `<p class="actions"><button id="reset" class="sub">${t('btn_reset')}</button></p>`}`;
   app.querySelectorAll('[data-go]').forEach((b) => (b.onclick = () => { state.tab = b.dataset.go; render(); }));
+  if ($('#checkin')) $('#checkin').onclick = () => { const d = new Date(); state.checkins.push({ date: today(), time: `${pad(d.getHours())}:${pad(d.getMinutes())}` }); save('checkins'); render(); };
+  if ($('#reset')) $('#reset').onclick = () => {
+    if (confirm(t('confirm_reset'))) { SYNC.forEach((k) => { state[k] = clone(DEFAULTS[k]); save(k); }); state.tab = 'home'; render(); }
+  };
+}
+
+// ---- 홈: 성인 트랙 (한국어 레벨테스트 · 학습 목적 · 영역별 로드맵) ----
+// 학년(초1~고3)·학부모 관련 요소는 이 화면에 두지 않는다.
+function adultScanCard() {
+  const latest = typeof kltLatest === 'function' ? kltLatest() : null;
+  const cur = KLT_DATA.curriculum, target = adultGoal().targetLevel;
+  const ti = cur.levelIndexOf(target), ci = latest ? cur.levelIndexOf(latest.level) : -1;
+  const left = latest ? Math.max(0, ti - Math.max(0, ci)) : null;
+  const cls = latest ? cur.classOf(latest.level) : null;
+  return `<div class="card"><h2>${t('adult_scan_card')} <span class="sub">Level 0 ~ TOPIK 6</span></h2>
+    ${latest ? `<div class="tiles"><div class="tile"><b>${esc(adultLevelLabel(latest.level))}</b><span class="sub">${t('adult_latest')}</span></div>
+      <div class="tile"><b>${esc(cls ? (lang === 'vi' ? cls.vi : cls.ko) : '-')}</b><span class="sub">${t('kl_class')}</span></div>
+      <div class="tile"><b>${latest.asked ? Math.round(((latest.correct || 0) / latest.asked) * 100) : 0}%</b><span class="sub">${t('kl_accuracy')}</span></div></div>
+      <div class="kv"><span>${t('adult_progress')}</span><b>${esc(adultLevelLabel(target))} · ${left ? esc(t('adult_steps_left', { n: left })) : esc(t('kl_top'))}</b></div>
+      <p class="sub">${left ? '' : t('adult_reached_goal')} ${esc(kltWeakLine(latest))}</p>`
+      : `<p class="sub">${t('adult_no_scan')}</p>`}
+    <div class="actions"><button class="primary" data-go="klt">${latest ? t('kl_again') : t('kl_start')}</button>${latest ? `<button data-go="klt">${t('kl_detail')}</button>` : ''}</div></div>`;
+}
+function adultGoalCard() {
+  const ad = adultGoal();
+  return `<div class="card"><h2>${t('adult_goal_title')}</h2>
+    <div class="row"><label for="apz">${t('adult_purpose')}</label><select id="apz">${ADULT_PURPOSES.map((p) => `<option value="${p}" ${p === ad.purpose ? 'selected' : ''}>${purposeLabel(p)}</option>`).join('')}</select></div>
+    <p class="sub">${t(PURPOSE_GUIDE[ad.purpose] || 'adult_guide_topik')}</p>
+    <div class="row"><label for="atl">${t('adult_target')}</label><select id="atl">${adultLevels().map((L) => `<option value="${L.id}" ${L.id === ad.targetLevel ? 'selected' : ''}>${L.label}${lang === 'vi' ? ' · ' + L.vi : ' · ' + L.ko}</option>`).join('')}</select></div>
+    <div class="row"><label for="ahw">${t('adult_hours')}</label><input type="number" id="ahw" min="1" max="40" value="${ad.weeklyHours || 5}" style="width:88px"> <span class="sub">${t('adult_hours_unit')}</span></div>
+    <p class="sub">${t('adult_target_help')}</p><p class="sub" id="apmsg"></p></div>`;
+}
+function adultRoadmapCard() {
+  const ad = adultGoal(), cur = KLT_DATA.curriculum;
+  const L = cur.level(ad.targetLevel) || cur.levels[0];
+  const latest = typeof kltLatest === 'function' ? kltLatest() : null;
+  const reached = Object.fromEntries(((latest && latest.strands) || []).map((s) => [s.id, s.level]));
+  const rows = cur.strandIds.map((sid) => {
+    const st = cur.strands[sid] || { ko: sid, vi: sid };
+    const r = reached[sid] ? cur.level(reached[sid]) : null;
+    const weak = ((latest && latest.weaknesses) || []).includes(sid);
+    return `<tr><td class="k">${esc(lang === 'vi' ? st.vi : st.ko)} ${weak ? `<span class="tag weak">${t('kl_weak')}</span>` : ''}</td>
+      <td><span class="sub">${t('adult_current')}</span> <b>${esc(r ? adultLevelLabel(r.id) : t('kl_not_yet'))}</b><br><span class="sub">${t('adult_next_unit')}</span> ${esc(lang === 'vi' ? L.units[sid].vi : L.units[sid].ko)}</td></tr>`;
+  }).join('');
+  return `<div class="card"><h2>${t('adult_roadmap')}</h2><p class="sub">${t('adult_roadmap_help')} · ${esc(adultLevelLabel(ad.targetLevel))}</p>
+    <table class="rtbl"><tbody>${rows}</tbody></table>
+    <h3 style="margin:14px 0 6px">${t('kl_roadmap')}</h3><ol class="planlist">${L.steps.map((s) => `<li>${esc(lang === 'vi' ? s.vi : s.ko)}</li>`).join('')}</ol></div>`;
+}
+function renderHomeAdult(app) {
+  const mins = state.log[today()] || 0, open = state.tasks.filter((x) => !x.done).length;
+  const n = ddayOf(state.goal.date), ci = state.checkins.find((c) => c.date === today());
+  const wd = (new Date().getDay() + 6) % 7, todays = state.schedule.filter((b) => b.day === wd).sort((a, b) => a.start - b.start);
+  const dateText = new Intl.DateTimeFormat(lang === 'vi' ? 'vi-VN' : 'ko-KR', { month: 'long', day: 'numeric', weekday: 'long' }).format(new Date());
+  app.innerHTML = `
+    <div class="hero"><div><h1>${esc(t('home_welcome', { name: state.profile.name }))}</h1><p class="sub">${esc(dateText)} · ${t('adult_home_sub')}</p></div><span class="chip">${t('term_learner')}</span><span class="chip">🔥 ${unit('unit_day', streak())}</span></div>
+    <div class="card"><div class="tiles"><div class="tile"><b>${unit('unit_min', mins)}</b><span class="sub">${t('stat_today')}</span></div><div class="tile"><b>${unit('unit_count', open)}</b><span class="sub">${t('stat_open')}</span></div><div class="tile"><b>${checkinsThisWeek()}</b><span class="sub">${t('rep_checkin_lbl')}</span></div></div></div>
+    <div class="grid2"><div>
+      ${adultScanCard()}
+      ${adultGoalCard()}
+      ${adultRoadmapCard()}
+    </div><div>
+      <div class="card"><h2>${t('adult_today_card')}</h2>${todays.length ? todays.map((b) => `<div class="slot"><span class="tag" style="background:${esc(b.color)};color:#fff">${hourLabel(b.start)}–${hourLabel(b.end)}</span><span>${esc(b.label)}</span></div>`).join('') : `<p class="sub">${t('home_no_sched')}</p>`}
+        <div class="actions"><button data-go="plan">${t('tab_plan')}</button>${ci ? '' : `<button class="primary" id="checkin">${t('ci_btn')}</button>`}</div>${ci ? `<p class="sub">✅ ${t('ci_done', { time: esc(ci.time) })}</p>` : ''}</div>
+      ${endNoticeCard()}
+      ${nextSessionCard()}
+      ${n !== null ? `<div class="card"><div class="dday"><b>${ddayText(n)}</b><span>${esc(state.goal.label || t('goal_title'))} · ${esc(state.goal.date)}</span></div></div>` : ''}
+      <div class="card"><h2>${t('heat_title')}</h2>${heatmapHtml()}<p class="sub">${t('heat_hint')}</p></div>
+      ${state.quiz.length ? `<div class="card"><h2>${t('recent_quiz')}</h2>${state.quiz.slice(-3).reverse().map((q) => `<div class="sub">${esc(q.date)} · ${esc(subjLabel(q.subject))} · ${q.score}/${q.total}</div>`).join('')}</div>` : ''}
+    </div></div>
+    ${state.viewAs ? '' : `<p class="actions"><button id="reset" class="sub">${t('btn_reset')}</button></p>`}`;
+  app.querySelectorAll('[data-go]').forEach((b) => (b.onclick = () => { state.tab = b.dataset.go; render(); }));
+  const setAdult = (patch, msgEl) => { state.adult = { ...adultGoal(), ...patch, updatedAt: today() }; save('adult'); render(); const m = $(msgEl); if (m) m.textContent = t('saved'); };
+  $('#apz').onchange = (e) => setAdult({ purpose: e.target.value }, '#apmsg');
+  $('#atl').onchange = (e) => setAdult({ targetLevel: e.target.value }, '#apmsg');
+  $('#ahw').onchange = (e) => setAdult({ weeklyHours: Math.min(40, Math.max(1, +e.target.value || 5)) }, '#apmsg');
   if ($('#checkin')) $('#checkin').onclick = () => { const d = new Date(); state.checkins.push({ date: today(), time: `${pad(d.getHours())}:${pad(d.getMinutes())}` }); save('checkins'); render(); };
   if ($('#reset')) $('#reset').onclick = () => {
     if (confirm(t('confirm_reset'))) { SYNC.forEach((k) => { state[k] = clone(DEFAULTS[k]); save(k); }); state.tab = 'home'; render(); }
@@ -424,6 +589,7 @@ function renderAccount(app) {
         <div class="row"><input type="password" id="pwnew" placeholder="${t('pw_new')}" autocomplete="new-password"><button id="pwchg">${t('btn_change')}</button></div>
         <div class="row"><button id="export">${t('btn_export')}</button><button id="delacc" style="color:#d33">${t('btn_delete')}</button></div>
         <p class="sub" id="accmsg">${t('acc_note')}</p></div>
+      ${learner ? trackCard() : ''}
       ${learner ? `<div class="card"><h2>${t('link_title')}</h2><p>${t('link_code')}: <b style="font-size:1.3em;letter-spacing:2px">${esc(state.user.shareCode)}</b></p>
         <p class="sub">${t('link_desc')}</p>
         <button id="regen">${t('btn_regen')}</button><div id="glist" class="sub" style="margin-top:10px">${t('loading')}</div></div>
@@ -450,6 +616,7 @@ function renderAccount(app) {
       } catch (e) { msg(e.message); }
     };
     if (learner) {
+      bindTrackCard();
       $('#regen').onclick = async () => { state.user.shareCode = (await api('/api/regen-code', { method: 'POST' })).shareCode; render(); };
       $('#consentwb').onchange = (e) => { state.consent = { ...state.consent, wellbeing: e.target.checked }; save('consent'); };
       if ($('#consentrs')) $('#consentrs').onchange = (e) => { state.consent = { ...state.consent, research: e.target.checked }; save('consent'); };
@@ -463,6 +630,7 @@ function renderAccount(app) {
   }
   const entry = state.entry || 'learner', mode = state.authMode || 'login';
   const allowedTabs = entry === 'learner' ? ['login', 'signup', 'claim'] : entry === 'guardian' ? ['login', 'signup'] : ['login'];
+  const signTrack = state.enterTrack || 'student';
   const tabsHtml = allowedTabs.map((k) => `<button data-am="${k}" class="${mode === k || (mode === 'reset' && k === 'login') ? 'on' : ''}">${t('auth_tab_' + k)}</button>`).join('');
   const F = (id, label, inner) => `<div class="field"><label for="${id}">${label}</label>${inner}</div>`;
   const forms = {
@@ -472,6 +640,7 @@ function renderAccount(app) {
       <button class="primary" id="login">${t('btn_login')}</button><button data-am="reset" class="linkbtn">${t('auth_forgot')}</button></div>
       ${entry === 'teacher' || entry === 'admin' ? `<p class="fhint">${t('auth_staff_note')}</p>` : ''}</div>`,
     signup: `<div class="card authcard"><h2>${t('signup_title')}</h2><div class="stack">
+      ${entry === 'learner' ? `<div class="field"><label>${t('onb_track')}</label><div class="chips">${TRACK_IDS.map((k) => `<button type="button" class="chipbtn ${k === signTrack ? 'on' : ''}" data-st="${k}">${trackLabel(k)}</button>`).join('')}</div><p class="sub">${t(TRACK_DESC[signTrack || 'student'])}</p></div>` : ''}
       ${F('sname', t('lbl_name'), `<input type="text" id="sname" maxlength="20">`)}
       ${F('semail', t('lbl_email'), `<input type="email" id="semail" autocomplete="username" inputmode="email">`)}
       ${F('spw', t('pw_new'), `<input type="password" id="spw" autocomplete="new-password">`)}
@@ -492,6 +661,7 @@ function renderAccount(app) {
   app.innerHTML = `${state.profile ? '' : `<button id="back">${t('btn_back')}</button>`}
     ${allowedTabs.length > 1 ? `<div class="subnav">${tabsHtml}</div>` : ''}${forms[mode]}<p class="sub" id="amsg"></p>`;
   app.querySelectorAll('[data-am]').forEach((b) => (b.onclick = () => { state.authMode = b.dataset.am; render(); }));
+  app.querySelectorAll('[data-st]').forEach((b) => (b.onclick = () => { state.enterTrack = b.dataset.st; render(); }));
   if ($('#back')) $('#back').onclick = () => { state.tab = 'home'; state.trial = false; state.authMode = 'login'; render(); };
   const go = (path, body) => async () => {
     if (PREVIEW) { $('#amsg').textContent = t('land_preview_no'); return; } // 미리보기에서는 실제로 가입·로그인되지 않는다
@@ -507,7 +677,7 @@ function renderAccount(app) {
       await afterAuth(r); render();
     } catch (e) { $('#amsg').textContent = e.message; }
   };
-  if ($('#signup')) $('#signup').onclick = () => { if (PREVIEW) { $('#amsg').textContent = t('land_preview_no'); return; } if (!$('#sagree').checked) { $('#amsg').textContent = t('agree_need'); return; } return go('/api/signup', () => ({ name: $('#sname').value, email: $('#semail').value, password: $('#spw').value, role: $('#srole').value, agree: true }))(); };
+  if ($('#signup')) $('#signup').onclick = () => { if (PREVIEW) { $('#amsg').textContent = t('land_preview_no'); return; } if (!$('#sagree').checked) { $('#amsg').textContent = t('agree_need'); return; } return go('/api/signup', () => ({ name: $('#sname').value, email: $('#semail').value, password: $('#spw').value, role: $('#srole').value, track: $('#srole').value === 'learner' ? (state.enterTrack || 'student') : undefined, agree: true }))(); };
   if ($('#claim')) $('#claim').onclick = go('/api/claim', () => ({ code: $('#ccode').value, email: $('#cemail').value, password: $('#cpw').value }));
   if ($('#rsgo')) $('#rsgo').onclick = go('/api/reset', () => ({ email: $('#rsemail').value, code: $('#rscode').value, password: $('#rspw').value }));
   app.querySelectorAll('input').forEach((el) => el.addEventListener('keydown', (e) => { if (e.key === 'Enter') { const b = app.querySelector('.card .primary'); if (b) b.click(); } })); // Enter 로 제출
