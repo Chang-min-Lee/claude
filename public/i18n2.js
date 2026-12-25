@@ -326,7 +326,7 @@ Object.assign(UI.ko, {
   ent_learner: '학생·성인', ent_learner_d: '검사 · 목표 · 시간표 · 학습 기록', ent_guardian: '학부모·보호자', ent_guardian_d: '자녀의 학습 리포트 확인',
   ent_teacher: '강사', ent_teacher_d: '담당 학생 · 상담 · 출결 · 입퇴실', ent_admin: '관리자', ent_admin_d: '학생·강사 등록 · 기관 정보 · 백업',
   login_as_learner: '학생 로그인', login_as_guardian: '보호자 로그인', login_as_teacher: '강사 로그인', login_as_admin: '관리자 로그인',
-  login_wrong_role: '이 계정은 {role} 계정이에요. 「{right}」 입구로 들어와 주세요.',
+  login_wrong_role: '이 계정은 {role} 계정이에요. 「{right}」 트랙으로 들어와 주세요.',
 });
 Object.assign(UI.vi, {
   ent_learner: 'Học viên · Người lớn', ent_learner_d: 'Kiểm tra · mục tiêu · thời khóa biểu · nhật ký học', ent_guardian: 'Phụ huynh · Người giám hộ', ent_guardian_d: 'Xem báo cáo học tập của con',
@@ -416,8 +416,8 @@ Object.assign(UI.ko, { per_extend_lbl: "종료일 연장:" }); Object.assign(UI.
 Object.assign(UI.ko, { gt_label: "목표 유형", gt_name: "목표 이름" }); Object.assign(UI.vi, { gt_label: "Loại mục tiêu", gt_name: "Tên mục tiêu" });
 Object.assign(UI.ko, { lbl_email: "이메일", lbl_pw: "비밀번호" }); Object.assign(UI.vi, { lbl_email: "Email", lbl_pw: "Mật khẩu" });
 
-Object.assign(UI.ko, { side_login: '로그인', side_new: '처음이신가요?', land_hint: '왼쪽 메뉴에서 나에게 맞는 입구를 골라 로그인하세요.' });
-Object.assign(UI.vi, { side_login: 'Đăng nhập', side_new: 'Lần đầu sử dụng?', land_hint: 'Chọn lối vào phù hợp ở menu bên trái để đăng nhập.' });
+Object.assign(UI.ko, { side_login: '로그인', side_new: '처음이신가요?', land_hint: '왼쪽 메뉴에서 나에게 맞는 트랙을 골라 로그인하세요.' });
+Object.assign(UI.vi, { side_login: 'Đăng nhập', side_new: 'Lần đầu sử dụng?', land_hint: 'Chọn lộ trình phù hợp ở menu bên trái để đăng nhập.' });
 
 // ---- 계통 진단고사 (초1~고3 국·영·수 + 선택 과학·사회) ----
 Object.assign(UI.ko, {
