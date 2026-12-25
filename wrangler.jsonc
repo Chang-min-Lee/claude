@@ -3,7 +3,7 @@
   // 배포 전: 1) npx wrangler login  2) npx wrangler d1 create smart-edu
   //          3) 아래 database_id 를 실제 값으로 교체
   "$schema": "node_modules/wrangler/config-schema.json",
-  "name": "smart-edu",
+  "name": "app",
   "main": "src/worker.js",
   "compatibility_date": "2026-12-01",
   "assets": {
