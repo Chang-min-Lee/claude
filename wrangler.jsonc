@@ -17,11 +17,13 @@
     {
       "binding": "DB",
       "database_name": "smart-edu",
-      "database_id": "00000000-0000-0000-0000-000000000000"
+      "database_id": "c78fd7be-66e3-411a-83c0-5d698b0c395c"
     }
   ],
   "vars": {
-    "BETA": "1"
+    "BETA": "1",
+    // 무료 플랜 CPU 10ms 한도 대응: PBKDF2 반복 횟수(기본 100000). 해시에 반복 수가 함께 저장되므로 기존 계정도 그대로 검증된다.
+    "PW_ITERATIONS": "15000"
   },
   "observability": {
     "enabled": true
